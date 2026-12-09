@@ -24,7 +24,7 @@ function base(raw: string, local: boolean): string | undefined {
   } catch { return; }
 }
 
-export function loadProvider(env: NodeJS.ProcessEnv): Route | null {
+export function loadProvider(env: Readonly<Record<string, string | undefined>>): Route | null {
   const provider = env.M1_MODEL_PROVIDER ?? 'local';
   const model = env.M1_MODEL;
   if (!model || !/^[\w./:-]{1,120}$/.test(model)) return null;
