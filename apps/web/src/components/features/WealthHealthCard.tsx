@@ -1,6 +1,6 @@
 import { ArrowTrendingUpIcon, ArrowTrendingDownIcon } from '@heroicons/react/24/outline';
 import clsx from 'clsx';
-import { WealthHealthData } from '../../../services/wealth.service';
+import { WealthHealthData } from '../../services/wealth.service';
 
 interface WealthHealthCardProps {
   data: WealthHealthData | null;
