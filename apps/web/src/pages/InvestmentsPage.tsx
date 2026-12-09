@@ -23,6 +23,7 @@ import {
 } from '../hooks/useInvestments';
 import InvestmentModal from '../components/features/InvestmentModal';
 import WealthHealthCard from '../components/features/WealthHealthCard';
+import DailyPortfolioReviewCard from '../components/features/DailyPortfolioReviewCard';
 import PortfolioAdvisorCard from '../components/features/PortfolioAdvisorCard';
 import DividendsCard from '../components/features/DividendsCard';
 import RiskMetricsCard from '../components/features/RiskMetricsCard';
@@ -121,6 +122,7 @@ export default function InvestmentsPage() {
       <WealthHealthCard data={wealthData || null} isLoading={isWealthLoading} />
 
       {/* OpenSwarm Portfolio Advisor */}
+      <DailyPortfolioReviewCard />
       <PortfolioAdvisorCard />
 
       {/* Dividends / Proventos */}

@@ -1,6 +1,7 @@
 import cron from 'node-cron';
 import { prisma } from '../utils/prisma.js';
 import { InvestmentController } from '../controllers/investment.controller.js';
+import { enqueuePortfolioReview } from './portfolioReviewJob.js';
 import { logger } from '../utils/logger.js';
 
 function todayUtc(): Date {
@@ -30,6 +31,9 @@ export async function snapshotPortfolios(): Promise<void> {
       where: { userId_date: { userId: user.id, date } },
       update: { totalValue: totals.totalCurrentValue },
       create: { userId: user.id, date, totalValue: totals.totalCurrentValue },
+    });
+    await enqueuePortfolioReview(user.id, date).catch(() => {
+      logger.warn('Dinheiro M1: não foi possível registrar a revisão deste snapshot.');
     });
   }
 

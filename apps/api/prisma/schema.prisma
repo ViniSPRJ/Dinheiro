@@ -63,6 +63,7 @@ model User {
 
   // Risk / benchmark
   portfolioSnapshots PortfolioSnapshot[]
+  portfolioReviewRuns PortfolioReviewRun[]
 
   @@index([email])
 }
@@ -754,4 +755,29 @@ model UserInflationSnapshot {
   createdAt         DateTime @default(now())
   
   @@index([userId, date])
+}
+
+
+// Dinheiro M1: one durable review per owner and snapshot date.
+model PortfolioReviewRun {
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date            DateTime  @db.Date
+  input           Json
+  report          Json?
+  state           String    @default("pending")
+  attempts        Int       @default(0)
+  lease           String?
+  leaseUntil      DateTime?
+  cloudReserved   Boolean   @default(false)
+  completedAt     DateTime?
+
+  @@unique([userId, date])
+  @@index([state, leaseUntil])
+}
+
+model PortfolioReviewBudget {
+  day       DateTime @id @db.Date
+  reserved  Int
 }
