@@ -1,4 +1,5 @@
 import cron from 'node-cron';
+import { isM1Enabled } from '../config/portfolioReview.js';
 import { prisma } from '../utils/prisma.js';
 import { logger } from '../utils/logger.js';
 import { readLocalAdvisor } from '../services/portfolioHarness/advisor.js';
@@ -8,9 +9,6 @@ import { reviewStore } from '../services/portfolioHarness/store.js';
 import type { Snapshot } from '../services/portfolioHarness/valuation.js';
 
 export const portfolioReviews = reviewStore(prisma);
-// Hard off for production in M1 even if an environment flag is set.
-export const isM1Enabled = () =>
-  process.env.NODE_ENV !== 'production' && process.env.DINHEIRO_M1_ENABLED === 'true';
 
 export async function enqueuePortfolioReview(userId: string, snapshotDate: Date) {
   if (!isM1Enabled()) return;
