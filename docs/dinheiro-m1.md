@@ -2,6 +2,12 @@
 
 O job de snapshot existente coloca uma revisão na fila depois de gravar o snapshot, apenas com o piloto habilitado. O worker retoma revisões vencidas, até três tentativas, e o painel Investimentos lê somente o resultado do usuário autenticado. As alterações dizem respeito exclusivamente ao histórico de revisão: nenhuma ordem, movimentação, correção de lançamento ou rebalanceamento.
 
+## Qual harness usar
+
+Este piloto é a base do fluxo integrado do Dinheiro: agenda pelo snapshot da API, guarda o estado no PostgreSQL e entrega o resultado na aba Investimentos. `apps/harness` é um protótipo separado para testar perguntas, classificação e orçamento com dados sintéticos. Não rode seu daemon nem habilite `auto` com a API real. Ele não substitui a fila, as regras de dados e as aprovações do fluxo integrado.
+
+Gastos, orçamento e perguntas livres podem virar novos fluxos na mesma base, com ferramentas de leitura, propostas explícitas e testes de dados faltantes. O próximo passo híbrido deve testar revisão com informação pública ou sintética antes de incluir qualquer informação do usuário. Não há compartilhamento automático de dados, execução financeira nem ativação em produção neste piloto.
+
 ## Dados e inferência
 
 - O snapshot legado tem somente o valor total. Para o relatório, o piloto captura separadamente quantidades e cotações do cache BRL que estejam disponíveis no corte. Renda fixa, FX sem cotação compatível, posições sem quantidade ou preços com cache antigo ficam incompletos. O instante do cache é o de obtenção, não necessariamente a hora da negociação na bolsa. O pipeline aceita FX com tempos explícitos, mas o job existente não foi ligado a um feed cambial.

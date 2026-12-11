@@ -1,0 +1,16 @@
+{
+  "name": "@dinheiro/harness",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Harness autônomo do Dinheiro: agente com modelo local acoplado (perceive → reason → act)",
+  "scripts": {
+    "cycle": "node src/index.ts cycle",
+    "daemon": "node src/index.ts daemon",
+    "ask": "node src/index.ts ask",
+    "test": "node --test test/"
+  },
+  "engines": {
+    "node": ">=23.6"
+  }
+}
