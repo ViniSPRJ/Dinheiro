@@ -11,6 +11,7 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { logger } from './utils/logger.js';
 import { registerQuoteRefreshJob } from './jobs/quoteRefreshJob.js';
 import { registerIndexSyncJob } from './jobs/indexSyncJob.js';
+import { registerPortfolioReviewJob } from './jobs/portfolioReviewJob.js';
 import { registerPortfolioSnapshotJob } from './jobs/portfolioSnapshotJob.js';
 
 // Routes
@@ -106,5 +107,6 @@ app.listen(PORT, () => {
 registerQuoteRefreshJob();
 registerIndexSyncJob();
 registerPortfolioSnapshotJob();
+registerPortfolioReviewJob();
 
 export default app;

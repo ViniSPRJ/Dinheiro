@@ -1,5 +1,7 @@
 # @dinheiro/harness
 
+> Protótipo independente. Para o fluxo integrado, veja [Dinheiro M1](../../docs/dinheiro-m1.md). Use esta CLI apenas com dados sintéticos; não aponte o daemon para a API real nem use `auto` em produção.
+
 Harness autônomo do Dinheiro: um agente que **percebe → raciocina → age** sobre os dados
 financeiros do usuário, usando um **modelo local** (OpenAI-compatible) acoplado.
 Zero dependências — roda com o Node ≥ 23.6 (TypeScript nativo via type-stripping).
