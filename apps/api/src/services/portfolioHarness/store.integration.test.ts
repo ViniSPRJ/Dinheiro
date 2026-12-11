@@ -10,7 +10,10 @@ import type { Snapshot } from './valuation.js';
 vi.mock('../../utils/redis.js', () => ({ redis: {} }));
 const enabled = process.env.DINHEIRO_M1_DISPOSABLE_DB === 'true';
 const db = new PrismaClient();
-afterAll(() => db.$disconnect());
+afterAll(async () => {
+  vi.unstubAllEnvs();
+  await db.$disconnect();
+});
 
 describe.skipIf(!enabled)('M1 on a disposable migrated database', () => {
   it('leases once, resumes safely, reserves cloud budget once, and serves the correct owner', async () => {
@@ -57,10 +60,16 @@ describe.skipIf(!enabled)('M1 on a disposable migrated database', () => {
     const get = () => request(instance).get('/advisor/daily-review');
     expect((await get()).status).toBe(401);
     expect((await get().set('Authorization', token(other.id))).body.data.result).toBeNull();
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('DINHEIRO_M1_ENABLED', '');
+    Reflect.deleteProperty(process.env, 'DINHEIRO_M1_ENABLED');
+    expect(process.env.NODE_ENV).toBe('production');
+    expect(process.env.DINHEIRO_M1_ENABLED).toBeUndefined();
     const own = await get().set('Authorization', token(owner.id));
+    expect(own.body.data.enabled).toBe(true);
     expect(own.body.data.result.report).toMatchObject({ valuation: { total: '1000.00' } });
     expect(own.body.data.result).not.toHaveProperty('input');
-    process.env.DINHEIRO_M1_ENABLED = 'false';
+    vi.stubEnv('DINHEIRO_M1_ENABLED', 'false');
     expect((await get().set('Authorization', token(owner.id))).body.data).toEqual({ enabled: false, result: null });
   });
 });

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { AdvisorController } from '../controllers/advisor.controller.js';
-import { isM1Enabled, portfolioReviews } from '../jobs/portfolioReviewJob.js';
+import { isM1Enabled } from '../config/portfolioReview.js';
+import { portfolioReviews } from '../jobs/portfolioReviewJob.js';
 import { authMiddleware } from '../middleware/auth.js';
 
 const router = Router();
