@@ -3,7 +3,7 @@ import SwiftUI
 struct MetricCard: View {
     var title: String
     var value: String
-    var subtitle: String?
+    var subtitle: String? = nil
     enum Trend { case up, down, neutral }
     var trend: Trend = .neutral
 
@@ -18,7 +18,7 @@ struct MetricCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.caption).foregroundColor(.muted)
-            Text(value).font(.title2).fontWeight(.semibold).foregroundColor(.text)
+            Text(value).monospacedDigit().minimumScaleFactor(0.65).font(.title2).fontWeight(.semibold).foregroundColor(.text)
             if let subtitle = subtitle {
                 Text(subtitle).font(.footnote).foregroundColor(trendColor)
             }

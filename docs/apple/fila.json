@@ -1,0 +1,707 @@
+{
+  "version": 1,
+  "activePhase": null,
+  "tasks": [
+    {
+      "id": "A00",
+      "title": "Inventariar a base",
+      "owner": "Codex",
+      "needs": [],
+      "allowed": [
+        "docs/apple/registros/base.md"
+      ],
+      "card": "tarefas/A00.md",
+      "status": "pendente"
+    },
+    {
+      "id": "A01",
+      "title": "Fixar contrato de leitura",
+      "owner": "Codex",
+      "needs": [
+        "A00"
+      ],
+      "allowed": [
+        "docs/apple/registros/contrato.md"
+      ],
+      "card": "tarefas/A01.md",
+      "status": "pendente"
+    },
+    {
+      "id": "A02",
+      "title": "Preparar alvo multiplataforma",
+      "owner": "Codex",
+      "needs": [
+        "A00"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro.xcodeproj/**",
+        "apps/ios/Package.swift",
+        "apps/ios/.gitignore",
+        "apps/ios/Tests/SmokeTests.swift"
+      ],
+      "card": "tarefas/A02.md",
+      "status": "pendente"
+    },
+    {
+      "id": "A03",
+      "title": "Valores monetários",
+      "owner": "Modelo local",
+      "needs": [
+        "A01",
+        "A02"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Core/Money.swift",
+        "apps/ios/Tests/MoneyTests.swift"
+      ],
+      "card": "tarefas/A03.md",
+      "status": "pendente"
+    },
+    {
+      "id": "A04",
+      "title": "Datas civis",
+      "owner": "Modelo local",
+      "needs": [
+        "A01",
+        "A02"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Core/CivilDate.swift",
+        "apps/ios/Tests/CivilDateTests.swift"
+      ],
+      "card": "tarefas/A04.md",
+      "status": "pendente"
+    },
+    {
+      "id": "A05",
+      "title": "Validar endereço do servidor",
+      "owner": "Modelo local",
+      "needs": [
+        "A01",
+        "A02"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Core/ServerAddress.swift",
+        "apps/ios/Tests/ServerAddressTests.swift"
+      ],
+      "card": "tarefas/A05.md",
+      "status": "pendente"
+    },
+    {
+      "id": "A06",
+      "title": "Transporte autenticado",
+      "owner": "Codex",
+      "needs": [
+        "A03",
+        "A04",
+        "A05"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Core/API.swift",
+        "apps/ios/Tests/APITests.swift"
+      ],
+      "card": "tarefas/A06.md",
+      "status": "pendente"
+    },
+    {
+      "id": "A07",
+      "title": "Proteger sessão no dispositivo",
+      "owner": "Codex",
+      "needs": [
+        "A06"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Security/SessionVault.swift",
+        "apps/ios/Dinheiro/Security/AppLock.swift",
+        "apps/ios/AppleTests/SessionSecurityTests.swift"
+      ],
+      "card": "tarefas/A07.md",
+      "status": "pendente"
+    },
+    {
+      "id": "A08",
+      "title": "Componentes de estado",
+      "owner": "Modelo local",
+      "needs": [
+        "A02"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Views/LoadStateView.swift",
+        "apps/ios/Dinheiro/Views/MetricCard.swift"
+      ],
+      "card": "tarefas/A08.md",
+      "status": "pendente"
+    },
+    {
+      "id": "A09",
+      "title": "Estrutura de navegação",
+      "owner": "Modelo local",
+      "needs": [
+        "A08"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Views/AppNavigation.swift"
+      ],
+      "card": "tarefas/A09.md",
+      "status": "pendente"
+    },
+    {
+      "id": "A10",
+      "title": "Formulário de acesso",
+      "owner": "Modelo local",
+      "needs": [
+        "A08",
+        "A05"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Views/LoginForm.swift"
+      ],
+      "card": "tarefas/A10.md",
+      "status": "pendente"
+    },
+    {
+      "id": "A11",
+      "title": "Integrar autenticação e navegação",
+      "owner": "Codex",
+      "needs": [
+        "A07",
+        "A09",
+        "A10"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/ContentView.swift",
+        "apps/ios/Dinheiro/DinheiroApp.swift",
+        "apps/ios/Dinheiro/SessionStore.swift",
+        "apps/ios/Dinheiro.xcodeproj/**"
+      ],
+      "card": "tarefas/A11.md",
+      "status": "pendente"
+    },
+    {
+      "id": "B01",
+      "title": "Modelar painel mensal",
+      "owner": "Modelo local",
+      "needs": [
+        "A03",
+        "A04"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Core/DashboardDTO.swift",
+        "apps/ios/Tests/DashboardTests.swift"
+      ],
+      "card": "tarefas/B01.md",
+      "status": "pendente"
+    },
+    {
+      "id": "B02",
+      "title": "Gráfico de fluxo de caixa",
+      "owner": "Modelo local",
+      "needs": [
+        "B01",
+        "A08"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Views/CashFlowChartView.swift"
+      ],
+      "card": "tarefas/B02.md",
+      "status": "pendente"
+    },
+    {
+      "id": "B03",
+      "title": "Visão geral",
+      "owner": "Modelo local",
+      "needs": [
+        "B02",
+        "A06"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Views/OverviewScreen.swift"
+      ],
+      "card": "tarefas/B03.md",
+      "status": "pendente"
+    },
+    {
+      "id": "B04",
+      "title": "Modelar contas",
+      "owner": "Modelo local",
+      "needs": [
+        "A03"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Core/AccountsDTO.swift",
+        "apps/ios/Tests/AccountsTests.swift"
+      ],
+      "card": "tarefas/B04.md",
+      "status": "pendente"
+    },
+    {
+      "id": "B05",
+      "title": "Lista de contas",
+      "owner": "Modelo local",
+      "needs": [
+        "B04",
+        "A08"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Views/AccountsScreen.swift"
+      ],
+      "card": "tarefas/B05.md",
+      "status": "pendente"
+    },
+    {
+      "id": "B06",
+      "title": "Modelar extrato paginado",
+      "owner": "Modelo local",
+      "needs": [
+        "A03",
+        "A04"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Core/StatementDTO.swift",
+        "apps/ios/Tests/StatementTests.swift"
+      ],
+      "card": "tarefas/B06.md",
+      "status": "pendente"
+    },
+    {
+      "id": "B07",
+      "title": "Extrato de transações",
+      "owner": "Modelo local",
+      "needs": [
+        "B06",
+        "A08"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Views/StatementScreen.swift"
+      ],
+      "card": "tarefas/B07.md",
+      "status": "pendente"
+    },
+    {
+      "id": "B08",
+      "title": "Modelar posições",
+      "owner": "Modelo local",
+      "needs": [
+        "A03"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Core/PortfolioDTO.swift",
+        "apps/ios/Tests/PortfolioTests.swift"
+      ],
+      "card": "tarefas/B08.md",
+      "status": "pendente"
+    },
+    {
+      "id": "B09",
+      "title": "Modelar revisão diária M1",
+      "owner": "Modelo local",
+      "needs": [
+        "A03",
+        "A04"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Core/ReviewDTO.swift",
+        "apps/ios/Tests/ReviewTests.swift"
+      ],
+      "card": "tarefas/B09.md",
+      "status": "pendente"
+    },
+    {
+      "id": "B10",
+      "title": "Carteira e revisão",
+      "owner": "Modelo local",
+      "needs": [
+        "B08",
+        "B09",
+        "A08"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Views/PortfolioScreen.swift"
+      ],
+      "card": "tarefas/B10.md",
+      "status": "pendente"
+    },
+    {
+      "id": "B11",
+      "title": "Integrar consultas",
+      "owner": "Codex",
+      "needs": [
+        "A11",
+        "B03",
+        "B05",
+        "B07",
+        "B10"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/ContentView.swift",
+        "apps/ios/Dinheiro/FinanceRepository.swift",
+        "apps/ios/Dinheiro/Views/FinanceViews.swift",
+        "apps/ios/Dinheiro/Core/Models.swift",
+        "apps/ios/Dinheiro.xcodeproj/**"
+      ],
+      "card": "tarefas/B11.md",
+      "status": "pendente"
+    },
+    {
+      "id": "B12",
+      "title": "Homologar primeira versão",
+      "owner": "Codex",
+      "needs": [
+        "B11"
+      ],
+      "allowed": [
+        "docs/apple/registros/aceite-consulta.md"
+      ],
+      "card": "tarefas/B12.md",
+      "status": "pendente"
+    },
+    {
+      "id": "C01",
+      "title": "Definir cache local",
+      "owner": "Codex",
+      "needs": [
+        "B12"
+      ],
+      "allowed": [
+        "docs/apple/registros/cache.md"
+      ],
+      "card": "tarefas/C01.md",
+      "status": "pendente"
+    },
+    {
+      "id": "C02",
+      "title": "Política de leitura offline",
+      "owner": "Modelo local",
+      "needs": [
+        "C01"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Core/CachePolicy.swift",
+        "apps/ios/Tests/CachePolicyTests.swift"
+      ],
+      "card": "tarefas/C02.md",
+      "status": "pendente"
+    },
+    {
+      "id": "C03",
+      "title": "Persistir consulta protegida",
+      "owner": "Codex",
+      "needs": [
+        "C02"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Storage/SnapshotStore.swift",
+        "apps/ios/AppleTests/SnapshotTests.swift"
+      ],
+      "card": "tarefas/C03.md",
+      "status": "pendente"
+    },
+    {
+      "id": "C04",
+      "title": "Ativar consulta offline",
+      "owner": "Codex",
+      "needs": [
+        "C03"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/FinanceRepository.swift",
+        "apps/ios/Dinheiro/ContentView.swift",
+        "apps/ios/Dinheiro/SessionStore.swift"
+      ],
+      "card": "tarefas/C04.md",
+      "status": "pendente"
+    },
+    {
+      "id": "D01",
+      "title": "Delimitar escrita de lançamentos",
+      "owner": "Codex",
+      "needs": [
+        "B12"
+      ],
+      "allowed": [
+        "docs/apple/registros/escrita.md"
+      ],
+      "card": "tarefas/D01.md",
+      "status": "pendente"
+    },
+    {
+      "id": "D02",
+      "title": "Validar rascunho",
+      "owner": "Modelo local",
+      "needs": [
+        "D01"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Core/EntryDraft.swift",
+        "apps/ios/Tests/EntryDraftTests.swift"
+      ],
+      "card": "tarefas/D02.md",
+      "status": "pendente"
+    },
+    {
+      "id": "D03",
+      "title": "Formulário e confirmação",
+      "owner": "Modelo local",
+      "needs": [
+        "D02"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Views/EntryForm.swift"
+      ],
+      "card": "tarefas/D03.md",
+      "status": "pendente"
+    },
+    {
+      "id": "D04",
+      "title": "Integrar novo lançamento",
+      "owner": "Codex",
+      "needs": [
+        "D03"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/EntryService.swift",
+        "apps/ios/Dinheiro/Views/StatementScreen.swift",
+        "apps/ios/AppleTests/EntryServiceTests.swift"
+      ],
+      "card": "tarefas/D04.md",
+      "status": "pendente"
+    },
+    {
+      "id": "D05",
+      "title": "Consultar orçamentos",
+      "owner": "Modelo local",
+      "needs": [
+        "B12"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Core/BudgetDTO.swift",
+        "apps/ios/Tests/BudgetTests.swift"
+      ],
+      "card": "tarefas/D05.md",
+      "status": "pendente"
+    },
+    {
+      "id": "D06",
+      "title": "Consultar metas",
+      "owner": "Modelo local",
+      "needs": [
+        "B12"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Core/GoalDTO.swift",
+        "apps/ios/Tests/GoalTests.swift"
+      ],
+      "card": "tarefas/D06.md",
+      "status": "pendente"
+    },
+    {
+      "id": "D07",
+      "title": "Painel de planejamento",
+      "owner": "Modelo local",
+      "needs": [
+        "D05",
+        "D06"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Views/PlanningScreen.swift"
+      ],
+      "card": "tarefas/D07.md",
+      "status": "pendente"
+    },
+    {
+      "id": "D08",
+      "title": "Especificar importação segura",
+      "owner": "Codex",
+      "needs": [
+        "D01"
+      ],
+      "allowed": [
+        "docs/apple/registros/importacao.md"
+      ],
+      "card": "tarefas/D08.md",
+      "status": "pendente"
+    },
+    {
+      "id": "E01",
+      "title": "Resumo de dividendos",
+      "owner": "Modelo local",
+      "needs": [
+        "B12"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Core/DividendDTO.swift",
+        "apps/ios/Tests/DividendTests.swift"
+      ],
+      "card": "tarefas/E01.md",
+      "status": "pendente"
+    },
+    {
+      "id": "E02",
+      "title": "Benchmark de carteira",
+      "owner": "Modelo local",
+      "needs": [
+        "B12"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Core/BenchmarkDTO.swift",
+        "apps/ios/Tests/BenchmarkTests.swift"
+      ],
+      "card": "tarefas/E02.md",
+      "status": "pendente"
+    },
+    {
+      "id": "E03",
+      "title": "Resumo tributário",
+      "owner": "Modelo local",
+      "needs": [
+        "B12"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Core/TaxDTO.swift",
+        "apps/ios/Tests/TaxTests.swift"
+      ],
+      "card": "tarefas/E03.md",
+      "status": "pendente"
+    },
+    {
+      "id": "E04",
+      "title": "Detalhes de investimentos",
+      "owner": "Modelo local",
+      "needs": [
+        "E01",
+        "E02",
+        "E03"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Views/InvestmentDetails.swift",
+        "apps/ios/Dinheiro/Views/BenchmarkTile.swift"
+      ],
+      "card": "tarefas/E04.md",
+      "status": "pendente"
+    },
+    {
+      "id": "E05",
+      "title": "Integrar painéis adicionais",
+      "owner": "Codex",
+      "needs": [
+        "E04",
+        "D07"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/FinanceRepository.swift",
+        "apps/ios/Dinheiro/Views/AppNavigation.swift",
+        "apps/ios/Dinheiro/ContentView.swift",
+        "apps/ios/Dinheiro/Views/PortfolioScreen.swift"
+      ],
+      "card": "tarefas/E05.md",
+      "status": "pendente"
+    },
+    {
+      "id": "F01",
+      "title": "Definir fronteira da IA local",
+      "owner": "Codex",
+      "needs": [
+        "B12"
+      ],
+      "allowed": [
+        "docs/apple/registros/ia.md"
+      ],
+      "card": "tarefas/F01.md",
+      "status": "pendente"
+    },
+    {
+      "id": "F02",
+      "title": "Filtrar contexto do copiloto",
+      "owner": "Modelo local",
+      "needs": [
+        "F01"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Core/AdvisorContext.swift",
+        "apps/ios/Tests/AdvisorContextTests.swift"
+      ],
+      "card": "tarefas/F02.md",
+      "status": "pendente"
+    },
+    {
+      "id": "F03",
+      "title": "Prévia de explicação financeira",
+      "owner": "Modelo local",
+      "needs": [
+        "F02"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Views/AdvisorPreview.swift"
+      ],
+      "card": "tarefas/F03.md",
+      "status": "pendente"
+    },
+    {
+      "id": "F04",
+      "title": "Homologar piloto local",
+      "owner": "Codex",
+      "needs": [
+        "F03"
+      ],
+      "allowed": [
+        "docs/apple/registros/piloto-ia.md"
+      ],
+      "card": "tarefas/F04.md",
+      "status": "pendente"
+    },
+    {
+      "id": "G01",
+      "title": "Atalhos no Mac",
+      "owner": "Modelo local",
+      "needs": [
+        "B12"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Views/MacCommands.swift"
+      ],
+      "card": "tarefas/G01.md",
+      "status": "pendente"
+    },
+    {
+      "id": "G02",
+      "title": "Política de privacidade de widget",
+      "owner": "Modelo local",
+      "needs": [
+        "B12"
+      ],
+      "allowed": [
+        "apps/ios/Dinheiro/Core/WidgetPolicy.swift",
+        "apps/ios/Tests/WidgetPolicyTests.swift"
+      ],
+      "card": "tarefas/G02.md",
+      "status": "pendente"
+    },
+    {
+      "id": "G03",
+      "title": "Planejar extensões Apple",
+      "owner": "Codex",
+      "needs": [
+        "G01",
+        "G02"
+      ],
+      "allowed": [
+        "docs/apple/registros/extensoes.md"
+      ],
+      "card": "tarefas/G03.md",
+      "status": "pendente"
+    },
+    {
+      "id": "G04",
+      "title": "Preparar distribuição da consulta",
+      "owner": "Codex",
+      "needs": [
+        "B12"
+      ],
+      "allowed": [
+        "docs/apple/registros/distribuicao.md"
+      ],
+      "card": "tarefas/G04.md",
+      "status": "pendente"
+    }
+  ]
+}
