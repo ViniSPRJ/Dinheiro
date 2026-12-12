@@ -1,0 +1,84 @@
+# B12 — Aceite da consulta em 12/12/2026
+
+**Bloqueada para homologação.** A00–B11 cobrem a implementação local para macOS. A base é `49b116e7e6c091e7490be81611fe156655e074c8` em `feat/apple-native`, com alterações ainda sem commit no primeiro ensaio. O executável Release daquele ensaio tem SHA-256 `d5a1709b370c8880aa0789cd4338ad8666e9faf48be1e43323017068dd8326fe`. Repetir as verificações para qualquer nova revisão.
+
+## Atualização de 12/12 — moeda de exibição e M1
+
+A partir de `c7ec8ec`, foram resolvidas localmente as limitações anteriores de moeda do painel e do gráfico para registros com origem conhecida. O [contrato atualizado](contrato.md) descreve os requisitos de implantação e os limites da conversão.
+
+- Na API local e com dados sintéticos, usei a PTAX de venda de 11/12/2026 recebida do BCB, 5,7407 reais por dólar. R$ 100 e US$ 20 resultaram em R$ 214,81 ou US$ 37,42 em Visão geral e Contas. O saldo mensal passou de R$ 117,41 a US$ 20,45. O gráfico acompanhou a seleção.
+- Em Lançamentos, uma receita de US$ 10 apareceu como R$ 57,41, com o valor original preservado. A página 2 permaneceu selecionada ao trocar de moeda, com a data 29/02/2024 intacta. A preferência USD persistiu ao sair e entrar.
+- Na carteira, o custo de R$ 120 e US$ 20 apareceu como R$ 234,81 ou US$ 40,90. Com M1 ativo e uma avaliação sintética processada pelo backend, o subtotal de R$ 120 foi convertido para US$ 20,90 e permaneceu parcial, com duas posições sem marcação. O relatório registrou `usedModel=false`.
+- Após o ensaio de interface, o cliente deixou de decodificar o agregado legado da carteira e a API passou a impedir alteração de moeda de contas com histórico. A regressão desses dois casos foi verificada por testes automatizados.
+- Xcode 27.2 em My Mac arm64, Debug e Release compilados, 114 testes em Debug. SwiftPM passou em 110 testes por configuração. PostgreSQL 17 descartável com todas as migrações, TypeScript sem erros e 53 testes da API aprovados. Para reproduzir estes últimos, usar banco vazio e exclusivo, com as duas variáveis de teste `DINHEIRO_M1_DISPOSABLE_DB=true` e `DINHEIRO_FX_DISPOSABLE_DB=true`, e rodar `vitest run --no-file-parallelism`.
+- Permanecem pendentes homologação HTTPS com cookie Secure, biometria, VoiceOver, medições e destinos móveis. A produção permanece inalterada.
+
+## Validação pelo Xcode no Mac
+
+Em 12/12/2026, no commit `858d465204859724e1354e6309fe10a90baab9e7`, o Xcode 27.2 (27B52) com SDK macOS 27.2 reconheceu o esquema Dinheiro e os alvos Dinheiro e DinheiroTests. No destino My Mac arm64, os builds Debug e Release passaram. O relatório xcresult do teste em Debug confirmou **99 aprovados, zero falhas e zero ignorados**. Separadamente, os 95 testes do núcleo passaram em Debug e Release pelo SwiftPM sem configurar o plugin manualmente.
+
+O botão Run do Xcode abriu o app Debug na tela de entrada. Nenhuma credencial foi inserida. A extração de metadados de App Intents foi ignorada por falta de dependência do framework. O console registrou falha de conexão com `com.apple.linkd.autoShortcut` (4097). Isso não impediu a abertura nem os testes. Integrações com Atalhos não foram validadas.
+
+Para reproduzir na raiz, usar em DESTINO o ID arm64 de My Mac listado por showdestinations.
+
+```sh
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+p=apps/ios/Dinheiro.xcodeproj
+xcodebuild -project "$p" -scheme Dinheiro -showdestinations
+out=$(mktemp -d)
+xcodebuild -project "$p" -scheme Dinheiro -destination "platform=macOS,arch=arm64,id=${DESTINO:?}" -derivedDataPath "$out/Derived" -configuration Debug -resultBundlePath "$out/Debug.xcresult" build test
+xcrun xcresulttool get test-results summary --path "$out/Debug.xcresult"
+xcodebuild -project "$p" -scheme Dinheiro -destination "platform=macOS,arch=arm64,id=$DESTINO" -derivedDataPath "$out/Derived" -configuration Release build
+```
+
+## Navegação autenticada no Mac com a API local
+
+Em 12/12/2026, a partir de `519a1b9`, o app Debug rodou pelo Xcode contra uma cópia de `apps/api` com os middlewares, controladores e rotas do repositório. A inicialização temporária restringiu o servidor ao loopback, omitiu os agendadores e usou PostgreSQL 17 isolado por socket privado. Foram criados dois usuários sintéticos, sem dados pessoais ou acesso a produção. M1 ficou desativado. Nenhum endereço ou segredo de teste foi incluído no app.
+
+- A primeira sessão abriu Visão geral. Contas mostrou R$ 100 e US$ 20 separados. Lançamentos percorreu as páginas 1 → 2 → 1 de 52 registros e mostrou 29/02/2024 na segunda página. Carteira preservou a posição de custo 120 ao atualizar.
+- O bloqueio retirou os dados da janela. Após sair pela tela bloqueada e entrar com o segundo usuário, só apareceu a conta de R$ 40. Extrato e carteira estavam vazios. Sair pela barra lateral devolveu o formulário limpo.
+- Com o ícone azul-violeta integrado, a repetição usou um token de acesso de 12 segundos e os atalhos ⌘1 a ⌘4. Contas e lançamentos retornaram 401 em paralelo. Houve um único POST de renovação com resposta 200, seguido das duas consultas com 200. As seis rotas de leitura tiveram respostas 200. O logout retornou 200 e os quatro registros de renovação dos ensaios estavam revogados no PostgreSQL.
+- Os builds macOS Debug e Release incluíram AppIcon.icns e Assets.car. O Xcode confirmou 99 testes aprovados em Debug. O ícone também apareceu no cabeçalho de entrada.
+
+**Limites.** O servidor não identifica a moeda dos agregados e do custo de aquisição. A tela ocultou totais e gráfico e identificou o custo sem moeda. A rodada local usou HTTP em Debug. Permanecem pendentes HTTPS com cookie Secure, biometria, M1 ativo, acessibilidade completa, medições e os destinos móveis.
+
+## Histórico da primeira validação com Command Line Tools
+
+- macOS 27.2.1 arm64, Apple Swift 6.4.2, modo Swift 6, SDK macOS 26.5 das Command Line Tools, mínimo provisório macOS 14. O SDK padrão 27.2 não carregou SwiftUIMacros nesta instalação.
+- Compilação direta dos 28 fontes do app em Debug e Release. O pacote local em `apps/ios/.build/macOS/Dinheiro.app` abriu no login e o executável confere com o binário otimizado. Sem distribuição.
+- A02 — plutil e xmllint passaram. Os dois alvos do esquema correspondem aos grupos do projeto, com dez fontes em Tests e um em AppleTests. A checagem estática não comprova build pelo Xcode.
+- A06/A07/B11 — 95 testes do núcleo passaram em cada configuração. Os quatro testes de AppleTests passaram em ambas em pacote temporário com Core, Security, SessionStore e FinanceRepository. Houve também verificação de tipos dos testes contra o módulo do app. Naquele ensaio ainda faltava a execução hospedada no Xcode, confirmada depois no Mac.
+- Integration.swift, Server.swift e Acceptance.swift usaram transporte em memória. As saídas foram gravadas em sim.log, server.log e acceptance.log. teclado.txt transcreve a árvore de acessibilidade observada manualmente.
+- Um ensaio adicional em Debug (Loop.swift, loop.py e loop.log) executou URLSession em HTTP exclusivamente em 127.0.0.1 com porta temporária. Duas contas sintéticas consecutivas fizeram duas consultas concorrentes cada. O servidor verificou uma renovação por sessão, rotação do cookie HttpOnly restrito ao caminho de autenticação, envio no logout e ausência de cookie no próximo login. O servidor foi encerrado. Não houve validação de TLS, cookie Secure ou backend real. Evidências locais descartáveis em `apps/ios/.build/macOS/evidencias/` incluem logs, cenários Swift e imagens sintéticas dos componentes. Os registros por cartão estão em `../fila.json`.
+
+## Matriz do PRD no Mac
+
+| Cartões | Verificação local | Pendência |
+|---|---|---|
+| A06, A07, A11, B11 | APITests cobre renovação concorrente única e expiração. Integration.swift cobriu troca de conta e bloqueio. SessionSecurityTests confirmou descarte após sair ou bloquear. O Sol reproduziu a falha de B11 e verificou a correção após a troca. | Validar cookie HttpOnly rotativo, logout e autenticação do dispositivo em homologação. Sessão efêmera exige novo login ao reiniciar. |
+| B04–B05 | Acceptance.swift confirmou saldos separados de BRL 100 e USD 20. A prévia também cobriu valor negativo e nome longo. | Conferir sessão autenticada na interface. |
+| B01–B03, B06–B07 | Acceptance.swift recebeu receita 100, despesa 40, saldo 60 e transferência 10 entre moedas distintas, sem atribuir moeda à transferência. Prévia do gráfico com barras separadas. | Os agregados da API não confirmam moeda. O app oculta valores sem comprovação. Falta validar o gráfico e o saldo reais com moeda comprovada. |
+| A04, B06–B07 | Acceptance.swift verificou páginas 1 → 2 → 1, IDs estáveis e 29/02/2024. CivilDateTests cobre a data civil. | Repetir no fluxo visual completo. |
+| B08–B10 | ReviewTests e prévia de M1 parcial com subtotal 120 e duas ausências, sem pesos ou proposta. | Validar dados de homologação. |
+| A08, B11 | Erros e respostas vazias nos testes de núcleo e prévias. Server.swift simulou falhas de contas, gráfico e M1 sem perder extrato, painel e posições. | Repetir recuperação após perda real de conexão, vazio e expiração na interface. |
+| A09–A11, B12 | Na janela Release, Tab avançou do endereço ao e-mail e à senha protegida. Entrar ficou desabilitado com os campos vazios. | Testar fluxo completo com teclado, texto ampliado e VoiceOver. O protótipo mantém tema escuro. |
+
+## Reprodução da primeira validação com Command Line Tools
+
+```sh
+sdk=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk
+plugin=/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing
+for config in debug release; do
+  swift test --package-path apps/ios --disable-xctest -Xswiftc -plugin-path -Xswiftc "$plugin" -c "$config" || exit 1
+done
+out=$(mktemp -d)
+swiftc -sdk "$sdk" -swift-version 6 -target arm64-apple-macosx14.0 -parse-as-library -D DEBUG -module-name Dinheiro $(find apps/ios/Dinheiro -name '*.swift') -o "$out/Dinheiro-debug"
+swiftc -sdk "$sdk" -swift-version 6 -target arm64-apple-macosx14.0 -parse-as-library -O -module-name Dinheiro $(find apps/ios/Dinheiro -name '*.swift') -o "$out/Dinheiro-release"
+xcodebuild -version
+xcodebuild -list -project apps/ios/Dinheiro.xcodeproj
+xcodebuild -project apps/ios/Dinheiro.xcodeproj -scheme Dinheiro -showdestinations
+```
+
+O teste padrão precisou do caminho explícito do plugin Testing. Os comandos xcodebuild exigem Xcode completo. Na primeira validação, o diretório ativo era `/Library/Developer/CommandLineTools`. Sem destinos listados, não houve build nem test do esquema no Mac, iPhone ou iPad. Os simuladores móveis ficam fora do recorte atual.
+
+Para concluir B12, executar build e test em iPhone e iPad pelos IDs reais conforme SUPERVISOR.md, repetir a matriz nos três destinos com conta descartável e medir dez entradas e atualizações por destino, com mediana e pior caso. Essas medições ainda não foram feitas. Manter C–G pendentes até decisão explícita.

@@ -1,0 +1,62 @@
+import Foundation
+
+/// Cada repositório usa exclusivamente o cliente da sessão que o criou.
+struct FinanceRepository: Sendable {
+    private let api: API
+    private let validate: @MainActor @Sendable () throws -> Void
+
+    @MainActor
+    init?(session: SessionStore) {
+        guard let api = session.client else { return nil }
+        self.api = api
+        let accessID = session.accessID
+        validate = { [weak session] in
+            try Task.checkCancellation()
+            guard let session, session.accessID == accessID, session.client === api else {
+                throw APIError.expired
+            }
+        }
+    }
+
+    private func read<T: Decodable & Sendable>(_ path: String, page: Int? = nil) async throws -> T {
+        try await validate()
+        let result: T = try await api.get(path, page: page)
+        try await validate()
+        return result
+    }
+
+    func quote() async throws -> PTAX { try await read("analytics/ptax") }
+    func dashboard() async throws -> CurrencyDashboard { try await read("analytics/currency-dashboard") }
+    func cashFlow() async throws -> CurrencyFlow { try await read("analytics/currency-flow") }
+    func accounts() async throws -> AccountsDTO { try await read("accounts") }
+    func portfolio() async throws -> PortfolioDTO { try await read("investments") }
+    func dailyReview() async throws -> ReviewDTO { try await read("advisor/daily-review") }
+
+    func statement(page: Int) async throws -> (StatementDTO, [String: String]) {
+        guard page > 0 else { throw APIError.invalidResponse }
+        async let transactions: StatementDTO = read("transactions", page: page)
+        async let currencies = accountCurrencies()
+        let result = try await (transactions, currencies)
+        try await validate()
+        guard result.0.pagination.page == page else { throw APIError.invalidResponse }
+        return result
+    }
+
+    private func accountCurrencies() async throws -> [String: String] {
+        do {
+            let data = try await accounts()
+            var codes = [String: String]()
+            for account in data.accounts {
+                guard codes[account.id] == nil else { return [:] }
+                codes[account.id] = account.currency
+            }
+            return codes
+        } catch APIError.expired {
+            throw APIError.expired
+        } catch {
+            // Uma falha auxiliar não deve ocultar o extrato nem atribuir moeda sem prova.
+            try Task.checkCancellation()
+            return [:]
+        }
+    }
+}

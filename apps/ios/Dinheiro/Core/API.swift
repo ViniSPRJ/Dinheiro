@@ -3,20 +3,22 @@ import Foundation
 import FoundationNetworking
 #endif
 
-enum APIError: LocalizedError {
-    case address, credentials, expired, unavailable
+enum APIError: LocalizedError, Equatable {
+    case address, credentials, expired, forbidden, unavailable, invalidResponse
 
     var errorDescription: String? {
         switch self {
         case .address: return "Use um endereço HTTPS válido terminado em /api."
         case .credentials: return "Confira seu e-mail e sua senha."
         case .expired: return "Sessão expirada. Saia e entre novamente."
+        case .forbidden: return "Acesso negado."
+        case .invalidResponse: return "Resposta inválida do servidor."
         case .unavailable: return "Não foi possível acessar o servidor. Confira o endereço e tente novamente."
         }
     }
 }
 
-private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+final class NoRedirects: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask,
                     willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest,
@@ -29,69 +31,138 @@ actor API {
     private struct Login: Encodable { let email, password: String }
     private struct Token: Decodable { let accessToken: String }
 
+    // Cada instância pertence a uma única tentativa de login e nunca é reutilizada.
+    typealias Transport = @Sendable (URLRequest) async throws -> (Data, URLResponse)
     private let base: URL
     private let session: URLSession
+    private let transport: Transport
     private var token: String?
+    private var started = false
+    private var closed = false
+    private var revision = 0
+    private var refreshAttempt = 0
     private var refreshing: Task<String, Error>?
+    private let onExpiration: @Sendable () async -> Void
 
-    init(address: String, configuration: URLSessionConfiguration = .ephemeral) throws {
-        guard let url = URL(string: address), let host = url.host, !host.isEmpty,
-              url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
-              url.lastPathComponent == "api" else { throw APIError.address }
-        var allowed = url.scheme == "https"
-        #if DEBUG
-        allowed = allowed || (url.scheme == "http" && ["localhost", "127.0.0.1"].contains(host))
-        #endif
-        guard allowed else { throw APIError.address }
-        base = url
-        configuration.urlCache = nil
-        configuration.timeoutIntervalForRequest = 20
-        session = URLSession(configuration: configuration, delegate: NoRedirects(), delegateQueue: nil)
+    init(address: String, configuration: URLSessionConfiguration = .ephemeral,
+         transport: Transport? = nil, onExpiration: @escaping @Sendable () async -> Void = {}) throws {
+        base = try ServerAddress.validate(address)
+        let isolated = URLSessionConfiguration.ephemeral
+        isolated.protocolClasses = configuration.protocolClasses
+        isolated.urlCache = nil
+        isolated.urlCredentialStorage = nil
+        isolated.timeoutIntervalForRequest = 20
+        let session = URLSession(configuration: isolated, delegate: NoRedirects(), delegateQueue: nil)
+        self.session = session
+        self.transport = transport ?? { try await session.data(for: $0) }
+        self.onExpiration = onExpiration
     }
 
     deinit { session.invalidateAndCancel() }
 
     func login(email: String, password: String) async throws {
+        try Task.checkCancellation()
+        guard !started, !closed else { throw APIError.expired }
+        started = true
         let body = try JSONEncoder().encode(Login(email: email, password: password))
         let response: Token = try await request("auth/login", body: body)
+        guard !closed else { throw APIError.expired }
+        guard !response.accessToken.isEmpty else { throw APIError.invalidResponse }
         token = response.accessToken
     }
 
-    func logout() async {
-        let previous = token
+    private func close() {
+        closed = true
         token = nil
         refreshing?.cancel()
-        _ = try? await send("auth/logout", body: Data("{}".utf8), bearer: previous)
+        refreshing = nil
+    }
+
+    func logout() async {
+        guard !closed else { return }
+        let previous = token
+        close()
+        if let previous {
+            _ = try? await send("auth/logout", body: Data("{}".utf8), bearer: previous)
+        }
         session.invalidateAndCancel()
     }
 
-    func get<T: Decodable>(_ path: String, page: Int? = nil) async throws -> T {
-        guard let current = token else { throw APIError.expired }
+    private func expire() async {
+        guard !closed else { return }
+        close()
+        session.invalidateAndCancel()
+        await onExpiration()
+    }
+
+    func get<T: Decodable & Sendable>(_ path: String, page: Int? = nil) async throws -> T {
+        guard let current = token, !closed else { throw APIError.expired }
+        let initial = revision
         do {
             return try await request(path, page: page, bearer: current)
         } catch APIError.expired {
-            if token == current {
-                if refreshing == nil {
-                    refreshing = Task {
-                        let response: Token = try await request("auth/refresh-token", body: Data("{}".utf8))
-                        return response.accessToken
-                    }
-                }
-                defer { refreshing = nil }
-                guard let task = refreshing else { throw APIError.expired }
-                let updated = try await task.value
-                guard token != nil else { throw APIError.expired }
-                token = updated
+            try Task.checkCancellation()
+            guard !closed else { throw APIError.expired }
+            if revision == initial { try await renew(initial) }
+            guard !closed, let renewed = token else { throw APIError.expired }
+            do {
+                return try await request(path, page: page, bearer: renewed)
+            } catch APIError.expired {
+                await expire()
+                throw APIError.expired
             }
-            guard let renewed = token else { throw APIError.expired }
-            return try await request(path, page: page, bearer: renewed)
+        }
+    }
+
+    /// Antes de reexibir dados, validar também a credencial renovável.
+    func revalidateSession() async throws {
+        try Task.checkCancellation()
+        guard !closed, token != nil else { throw APIError.expired }
+        try await renew(revision)
+        try Task.checkCancellation()
+        guard !closed else { throw APIError.expired }
+    }
+
+    private func renew(_ initial: Int) async throws {
+        let task: Task<String, Error>
+        if let refreshing {
+            task = refreshing
+        } else {
+            refreshAttempt += 1
+            task = Task {
+                try Task.checkCancellation()
+                let response: Token = try await self.request("auth/refresh-token", body: Data("{}".utf8))
+                guard !response.accessToken.isEmpty else { throw APIError.invalidResponse }
+                return response.accessToken
+            }
+            refreshing = task
+        }
+        let attempt = refreshAttempt
+        do {
+            let updated = try await task.value
+            guard !closed else { throw APIError.expired }
+            if revision == initial {
+                token = updated
+                revision += 1
+                refreshing = nil
+            }
+        } catch {
+            guard !closed else { throw APIError.expired }
+            if attempt == refreshAttempt { refreshing = nil }
+            if error as? APIError == .expired { await expire() }
+            throw error
         }
     }
 
     private func request<T: Decodable>(_ path: String, page: Int? = nil,
                                        body: Data? = nil, bearer: String? = nil) async throws -> T {
+        guard !closed else { throw APIError.expired }
         let bytes = try await send(path, page: page, body: body, bearer: bearer)
-        return try JSONDecoder().decode(Envelope<T>.self, from: bytes).data
+        guard !closed else { throw APIError.expired }
+        try Task.checkCancellation()
+        guard let envelope = try? JSONDecoder().decode(Envelope<T>.self, from: bytes),
+              envelope.status == "success" else { throw APIError.invalidResponse }
+        return envelope.data
     }
 
     private func send(_ path: String, page: Int? = nil, body: Data? = nil, bearer: String? = nil) async throws -> Data {
@@ -104,10 +175,22 @@ actor API {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         if let bearer { request.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }
-        let (bytes, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse else { throw APIError.unavailable }
-        if http.statusCode == 401 { throw path == "auth/login" ? APIError.credentials : APIError.expired }
-        guard (200...299).contains(http.statusCode) else { throw APIError.unavailable }
-        return bytes
+        let result: (Data, URLResponse)
+        try Task.checkCancellation()
+        do { result = try await transport(request) }
+        catch {
+            if closed { throw APIError.expired }
+            try Task.checkCancellation()
+            throw APIError.unavailable
+        }
+        if closed && path != "auth/logout" { throw APIError.expired }
+        try Task.checkCancellation()
+        guard let http = result.1 as? HTTPURLResponse else { throw APIError.unavailable }
+        switch http.statusCode {
+        case 200...299: return result.0
+        case 401: throw path == "auth/login" ? APIError.credentials : APIError.expired
+        case 403: throw APIError.forbidden
+        default: throw APIError.unavailable
+        }
     }
 }

@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { prisma } from '../utils/prisma.js';
-import { NotFoundError } from '../middleware/errorHandler.js';
+import { ConflictError, NotFoundError } from '../middleware/errorHandler.js';
 
 const createAccountSchema = z.object({
   name: z.string().min(1).max(100),
@@ -110,18 +110,27 @@ export class AccountController {
       const { id } = req.params;
       const data = updateAccountSchema.parse(req.body);
 
-      // Check ownership
-      const existing = await prisma.account.findFirst({
-        where: { id, userId, deletedAt: null },
-      });
-
-      if (!existing) {
-        throw new NotFoundError('Account not found');
-      }
-
-      const account = await prisma.account.update({
-        where: { id },
-        data,
+      const account = await prisma.$transaction(async tx => {
+        // Serialize redenomination with movements referencing this account.
+        // The app's display preference never writes to this endpoint.
+        const [existing] = await tx.$queryRaw<Array<{ currency: string }>>`
+          SELECT currency FROM "Account"
+          WHERE id = ${id} AND "userId" = ${userId} AND "deletedAt" IS NULL FOR UPDATE
+        `;
+        if (!existing) throw new NotFoundError('Account not found');
+        if (data.currency && data.currency !== existing.currency) {
+          const used = await tx.account.findFirst({
+            where: { id, OR: [
+              { currentBalance: { not: 0 } }, { initialBalance: { not: 0 } },
+              { transactions: { some: {} } }, { transfersFrom: { some: {} } },
+              { transfersTo: { some: {} } }, { investments: { some: {} } },
+              { recurringRules: { some: {} } },
+            ] },
+            select: { id: true },
+          });
+          if (used) throw new ConflictError('Conta com saldo ou histórico. Altere a moeda de exibição ou crie outra conta.');
+        }
+        return tx.account.update({ where: { id }, data });
       });
 
       res.json({
