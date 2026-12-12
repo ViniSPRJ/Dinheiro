@@ -10,8 +10,6 @@ struct LoadStateView: View {
 
     let state: State
 
-    @SwiftUI.State private var retryPending = false
-
     var body: some View {
         content
             .background(Color.bg)
@@ -56,7 +54,7 @@ struct LoadStateView: View {
                     .multilineTextAlignment(.center)
                 Button("Tentar novamente", action: retry)
                     .buttonStyle(.bordered)
-                    .accessibilityHint("Repete a última operação")
+                    .accessibilityLabel("Tentar novamente. " + message)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(24)

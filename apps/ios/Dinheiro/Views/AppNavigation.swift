@@ -53,9 +53,15 @@ struct AppNavigation<Content: View>: View {
 
     // MARK: - macOS / regular
 
+    // A lista pode sinalizar uma seleção vazia ao mudar de largura.
+    // Mantenha a mesma seção na transição entre barra lateral e abas.
+    private var sidebarSelection: Binding<AppSection?> {
+        Binding(get: { selection }, set: { if let section = $0 { selection = section } })
+    }
+
     private var sidebarNavigation: some View {
         NavigationSplitView {
-            List(selection: $selection) {
+            List(selection: sidebarSelection) {
                 ForEach(AppSection.allCases) { section in
                     Button { selection = section } label: {
                         Label(section.title, systemImage: section.systemImage)

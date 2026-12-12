@@ -2,6 +2,24 @@
 
 **Bloqueada para homologação.** A00–B11 cobrem a implementação local para macOS. A base é `49b116e7e6c091e7490be81611fe156655e074c8` em `feat/apple-native`, com alterações ainda sem commit no primeiro ensaio. O executável Release daquele ensaio tem SHA-256 `d5a1709b370c8880aa0789cd4338ad8666e9faf48be1e43323017068dd8326fe`. Repetir as verificações para qualquer nova revisão.
 
+## B12 · Rodada 6 em 12/12/2026
+
+Base `21d54e1` com a correção de seleção e recuperação. Xcode 27.2. A barra lateral usava um inicializador de List indisponível em iOS. A seleção opcional preserva a seção ativa ao receber valor vazio.
+
+| Destino | Resultado do esquema Dinheiro |
+|---|---|
+| Mac M5 Max arm64 | Debug e Release compilados, 118 testes Debug aprovados |
+| iPad Pro 13″ M5 simulado, iOS 27.2, AE140916-6553-44B4-B883-0FD61D93E1A3 | Debug compilado, 117 testes aprovados |
+| iPhone 18 Pro simulado, iOS 27.2, F53B77A4-BED0-4DC2-88F5-07093A43B93B | Debug compilado, 117 testes aprovados |
+
+Nenhum teste ignorado. O teste NSHostingView é exclusivo do Mac. Para reproduzir nos simuladores, usar `xcodebuild -project apps/ios/Dinheiro.xcodeproj -scheme Dinheiro -configuration Debug -destination "platform=iOS Simulator,id=$ID" -parallel-testing-enabled NO build test`.
+
+Na interface Debug do Mac com identificador de teste, API local HTTP em loopback e dados sintéticos, entrei por Tab e Return e naveguei com ⌘1–4. ⌘R em Contas repetiu a consulta. Em Lançamentos, ⌘→ abriu a página 2 e ⌘R preservou 29/02/2024. Parei o servidor e atualizei. A página 2 mostrou falha e o botão de recuperação identificado no painel de acessibilidade. Reiniciei a API e acionei o botão. A mesma página exibiu o lançamento de 29/02 sem novo login. ⌘← retornou à página 1.
+
+Após sair, outra conta mostrou patrimônio zero e estados vazios em Contas, Lançamentos e Carteira. Invalidei a sessão sintética no servidor. Duas consultas 401 dispararam uma renovação 401 e o formulário voltou com aviso de sessão expirada. Os testes adicionais cobrem falha temporária na leitura, na renovação e expiração definitiva. O ajuste de seleção da barra lateral veio após o ensaio visual e passou pelos testes dos três destinos.
+
+Permanecem pendentes servidor de homologação com HTTPS confiável, autenticação do proprietário, VoiceOver falado, fluxo completo sem mouse, falha exclusiva de M1 na interface e matriz visual e medições móveis. Ensaios de componentes posteriores podem avançar isoladamente. A aprovação de B12 continua bloqueada.
+
 ## B12 · Rodada 5 em 12/12/2026
 
 Base `c4c1b01` com as correções desta rodada. Mac M5 Max arm64, macOS 27.2.1, Xcode 27.2. Esta seção atualiza as pendências dos ensaios anteriores. B12 permanece bloqueada para homologação.

@@ -9,7 +9,7 @@ struct FinanceViews: View {
         screen
             .id(revision)
             .toolbar {
-                if section != .accounts {
+                if section != .accounts && section != .entries {
                     Button { revision += 1 } label: {
                         Label("Atualizar", systemImage: "arrow.clockwise")
                     }

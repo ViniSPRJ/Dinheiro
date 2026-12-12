@@ -52,6 +52,14 @@ struct StatementScreen: View {
         .background(Color.bg)
         .environment(\.colorScheme, .dark)
         .foregroundStyle(Color.text)
+        .toolbar {
+            Button { attempt += 1 } label: {
+                Label("Atualizar", systemImage: "arrow.clockwise")
+            }
+            .keyboardShortcut("r", modifiers: .command)
+            .disabled(!settled)
+            .accessibilityHint("Recarrega a página atual do extrato")
+        }
         .task(id: key) {
             await loadPage(key)
         }
@@ -60,6 +68,7 @@ struct StatementScreen: View {
     private var pager: some View {
         HStack {
             Button("Anterior") { requested -= 1 }
+                .keyboardShortcut(.leftArrow, modifiers: .command)
                 .disabled(requested <= 1 || !settled)
             Spacer()
             Text("Página \(requested)")
@@ -67,6 +76,7 @@ struct StatementScreen: View {
                 .foregroundStyle(Color.muted)
             Spacer()
             Button("Próxima") { requested += 1 }
+                .keyboardShortcut(.rightArrow, modifiers: .command)
                 .disabled(!settled || state.totalPages <= requested)
         }
     }
