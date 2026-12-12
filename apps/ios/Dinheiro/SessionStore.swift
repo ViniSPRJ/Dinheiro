@@ -7,6 +7,7 @@ final class SessionStore: ObservableObject {
     @Published private(set) var phase: Phase = .signedOut
     @Published private(set) var unlocking = false
     @Published private(set) var notice: String?
+    let offline = OfflineBalances()
     private let vault = SessionVault()
     private(set) var accessID = UUID()
     private var current: UUID?
@@ -38,6 +39,7 @@ final class SessionStore: ObservableObject {
             await api.logout()
             throw CancellationError()
         }
+        offline.begin(id: id, server: url)
         vault.install(api, id: id)
         phase = .signedIn
     }
@@ -51,6 +53,7 @@ final class SessionStore: ObservableObject {
         unlockTask = nil
         unlocking = false
         accessID = UUID()
+        offline.setUnlocked(false)
         vault.lock()
         phase = .locked
     }
@@ -65,6 +68,7 @@ final class SessionStore: ObservableObject {
             unlocking = false
             unlockTask = nil
             if granted {
+                offline.setUnlocked(true)
                 phase = .signedIn
             } else if vault.id == nil {
                 expired(id)
@@ -75,6 +79,7 @@ final class SessionStore: ObservableObject {
     }
 
     func signOut() {
+        offline.end()
         current = nil
         unlockTask?.cancel()
         unlockTask = nil

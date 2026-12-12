@@ -1,0 +1,17 @@
+# G03 · Extensões Apple
+
+**Plano para revisão.** O [app](../../../apps/ios/Dinheiro/DinheiroApp.swift) declara `WindowGroup` e o menu [Consultar](../../../apps/ios/Dinheiro/Views/MacCommands.swift) no Mac. A [política de widget](../../../apps/ios/Dinheiro/Core/WidgetPolicy.swift) calcula uma projeção em memória. O [projeto](../../../apps/ios/Dinheiro.xcodeproj/project.pbxproj) ainda não contém uma extensão de widget. Nenhuma capacidade ou assinatura foi ativada nesta etapa.
+
+Cada linha é uma decisão independente, fora da [fila atual](../FILA.md). Os testes propostos usam duas contas sintéticas e dois servidores. Se faltar autorização ou prova de sessão desbloqueada, ocultar o conteúdo financeiro.
+
+| Próximo cartão proposto | Benefício | Permissão, privacidade e alternativa | Aceite por destino |
+|---|---|---|---|
+| EXT01 · WidgetKit | Consultar saldo com moeda e hora da leitura | Adesão explícita. Avaliar grupo compartilhado restrito à projeção mínima. Sem compartilhamento, abrir o painel autenticado. | Mac, iPad e iPhone. Verificar prévias, bloqueio, logout, troca de conta ou servidor, relógio atrasado e expiração em 24 h. Se o sistema conservar a imagem anterior, manter apenas um atalho sem saldo. |
+| EXT02 · App Intents | Abrir diretamente uma seção | Autorizar só navegação após autenticação. Sem consultas financeiras em segundo plano ou valores em sugestões. Alternativa pelo menu ou barra lateral. | Mac, iPad e iPhone. Invocar um atalho com sessão bloqueada e depois com outra conta. A seção antiga não pode revelar dados. |
+| EXT03 · Siri | Navegar por voz | Respeitar a ativação de Siri pelo usuário. Nenhuma leitura de saldos, gravação de áudio pelo app ou execução de ordens. Alternativa pelos controles do app. | Mac, iPad e iPhone. Testar voz em pt-BR, cancelamento e Siri desligada. Exigir confirmação de identidade no app. |
+| EXT04 · Notificações | Lembrar da revisão diária | Pedir autorização ao ativar lembretes locais. Mensagem genérica, sem valores. Cancelar ao sair. Alternativa por aviso dentro do app. | Mac, iPad e iPhone. Negar e revogar permissão, verificar prévia na tela bloqueada e ausência de lembretes após saída. |
+| EXT05 · Handoff | Continuar a consulta em outro aparelho | Ativação opcional. Transferir somente o nome de uma seção autorizada. Nunca transportar sessão, credenciais ou cache. Alternativa por navegação manual. | Mac ↔ iPad e Mac ↔ iPhone. Testar destino bloqueado, conta divergente e Handoff desativado. Reconsultar com a sessão do destino. |
+| EXT06 · Janelas | Comparar painel e carteira lado a lado | Sem nova permissão proposta. Isolar seleção e foco. Revogar conteúdo de todas as janelas ligadas à sessão encerrada. Alternativa em janela única. | Mac e iPad. Alternar foco, atualizar e encerrar sessão. No Mac validar o menu Consultar. No iPhone manter navegação única. |
+| EXT07 · Pencil | Anotar uma análise no iPad | Ativação por ação explícita. Manter traços temporários sem captura do extrato, sincronização ou exportação. Alternativa por toque ou teclado. | iPad compatível com e sem Pencil. Testar descarte ao bloquear ou sair. No Mac e iPhone verificar acesso à consulta sem o acessório. |
+
+**Decisão pendente.** Produto prioriza cada cartão e aprova os dados permitidos. Engenharia comprova o comportamento em dispositivo antes da liberação. Uma política pura aprovada não comprova privacidade de uma extensão instalada.

@@ -32,6 +32,12 @@ struct FinanceRepository: Sendable {
     func portfolio() async throws -> PortfolioDTO { try await read("investments") }
     func dailyReview() async throws -> ReviewDTO { try await read("advisor/daily-review") }
 
+    func budgets() async throws -> BudgetDTO { try await read("budgets") }
+    func goals() async throws -> GoalDTO { try await read("goals") }
+    func dividends() async throws -> DividendDTO { try await read("dividends/summary") }
+    func benchmark() async throws -> BenchmarkDTO { try await read("risk/benchmark") }
+    func tax() async throws -> TaxDTO { try await read("tax/summary") }
+
     func statement(page: Int) async throws -> (StatementDTO, [String: String]) {
         guard page > 0 else { throw APIError.invalidResponse }
         async let transactions: StatementDTO = read("transactions", page: page)

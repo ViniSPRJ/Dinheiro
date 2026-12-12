@@ -85,7 +85,7 @@ private func expectFailure(_ expected: APIError, _ operation: () async throws ->
     let store = try await signedInStore(server)
     let repo = try #require(FinanceRepository(session: store))
 
-    await expectFailure(.unavailable) { _ = try await repo.accounts() }
+    await expectFailure(.offline) { _ = try await repo.accounts() }
     #expect(store.phase == .signedIn)
     #expect(store.client != nil)
     #expect(store.notice == nil)
@@ -122,4 +122,13 @@ private func expectFailure(_ expected: APIError, _ operation: () async throws ->
     #expect(store.client == nil)
     #expect(store.notice == "Sessão expirada. Entre novamente.")
     #expect(FinanceRepository(session: store) == nil)
+}
+
+@MainActor @Test func serverErrorsMustNotEnableOfflineBalances() async throws {
+    let server = ScriptedServer(accounts: [.status(429), .status(500), .status(403)])
+    let store = try await signedInStore(server)
+    let repo = try #require(FinanceRepository(session: store))
+    await expectFailure(.unavailable) { _ = try await repo.accounts() }
+    await expectFailure(.unavailable) { _ = try await repo.accounts() }
+    await expectFailure(.forbidden) { _ = try await repo.accounts() }
 }

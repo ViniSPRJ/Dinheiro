@@ -52,6 +52,9 @@ struct StatementScreen: View {
         .background(Color.bg)
         .environment(\.colorScheme, .dark)
         .foregroundStyle(Color.text)
+        #if os(macOS)
+        .focusedSceneValue(\.refreshDinheiro, settled ? { attempt += 1 } : nil)
+        #endif
         .toolbar {
             Button { attempt += 1 } label: {
                 Label("Atualizar", systemImage: "arrow.clockwise")

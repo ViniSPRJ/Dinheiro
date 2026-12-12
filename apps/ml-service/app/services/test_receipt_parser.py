@@ -33,7 +33,18 @@ def test_returns_none_fields_for_unparseable_text():
     assert fields["merchant"] is None
 
 
+def test_decimal_separators():
+    for text, expected in [
+        ("12.34", 12.34), ("US$ 1,234.50", None), ("1,234.50", 1234.50), ("R$ 1.234,50", 1234.50),
+        ("12,3", 12.3), ("USD 12.00", None), ("R$ 100,00\nTOTAL US$ 120.00", None), ("1.234", None), ("1,234", None),
+        ("R$ 1\u00a0234,50", 1234.50), ("1 234 567,89", 1234567.89),
+        ("1\u202f234.56", 1234.56), ("1 23,45", None), ("12..45", None), ("1,00.25", None), ("9" * 400, None)
+    ]:
+        assert parse_receipt_fields("TOTAL: " + text)["amount"] == expected, text
+
+
 if __name__ == "__main__":
+    test_decimal_separators()
     test_extracts_total_date_and_merchant_from_a_typical_receipt()
     test_picks_the_largest_total_like_match_when_multiple_appear()
     test_returns_none_fields_for_unparseable_text()

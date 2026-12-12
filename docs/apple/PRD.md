@@ -1,6 +1,6 @@
 # Dinheiro para Mac, iPad e iPhone
 
-**PRD 1.1 · 12/12/2026 · Proposta para revisão · Implementação pausada**
+**PRD 1.2 · 12/12/2026 · Implementação em homologação**
 
 O primeiro lançamento deve permitir que uma pessoa abra o Dinheiro em qualquer um dos três dispositivos e responda com segurança a quatro perguntas. Quanto tenho em cada moeda? O que entrou e saiu neste mês? Quais lançamentos explicam o resultado? Quanto investi e qual parte da carteira tem avaliação confiável?
 
@@ -80,6 +80,12 @@ O copiloto começa desligado. Ao ativá-lo, a pessoa escolhe o modo, o provedor 
 **Rede e orçamento.** Permitir destinos privados previamente autorizados em loopback ou via Tailscale autenticado para os Macs M5 e M4, sem portas públicas. Validar cada destino antes de habilitá-lo. Exigir HTTPS e credenciais externas no backend. Reservar o custo máximo em USD por chamada de nuvem de forma atômica contra limites diário e mensal por usuário. Sem preço ou limite definido, ou se qualquer teto for excedido, bloquear o envio externo. Não repetir nem liberar automaticamente a reserva após timeout. O histórico apagável mostra data, rota, modelo, estado e custo reservado, sem prompts, respostas ou dados da carteira. Limpar a tela de histórico preserva os controles de gastos.
 
 **Limite desta etapa.** O [M1 atual](../dinheiro-m1.md#dados-e-inferência) usa uma rota por vez para escolher o foco da revisão, com modelo local em loopback ou prompt externo fixo sobre carteira fictícia. Na mesma revisão, inclusive com foco externo, o OpenSwarm pode conferir separadamente os agregados por classe em loopback com `stage: false`. O copiloto não altera esse contrato. [F01](tarefas/F01.md) define a arquitetura, [F02](tarefas/F02.md) testa a filtragem, [F03](tarefas/F03.md) simula a experiência e [F04](tarefas/F04.md) planeja os ensaios. A conexão privada remota, o roteamento em produção e o uso de agregados reais na nuvem dependem de novos cartões, revisão de privacidade e liberação explícita. O piloto não faz chamadas reais.
+
+### 4.2. Conexão privada e documentos
+
+Mac, iPad e iPhone devem compartilhar uma API HTTPS em host privado independente do Mac de uso diário. Cada dispositivo inicia sua sessão. A consulta financeira continua disponível se os modelos locais estiverem desligados. O [roteiro de conexão do iPad](registros/conexao-ipad.md) define as verificações em aparelho físico e a separação entre aplicação, banco e inferência.
+
+O lote D08 especifica a [importação segura](registros/importacao.md) de fotos e PDFs de recibos, extratos, CSV, OFX e planilhas XLSX. A prévia deve separar BRL e USD, destacar itens rejeitados e repetidos, permitir corrigir ou cancelar e impedir qualquer gravação sem confirmação. Um novo lote é necessário para a integração nativa de documentos. Nenhum arquivo financeiro deve ser entregue ao copiloto como efeito de uma importação.
 
 ## 5. Aceite e acompanhamento
 

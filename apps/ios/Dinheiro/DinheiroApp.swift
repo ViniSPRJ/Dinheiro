@@ -7,5 +7,8 @@ struct DinheiroApp: App {
             ContentView()
                 .preferredColorScheme(.dark)
         }
+        #if os(macOS)
+        .commands { MacCommands() }
+        #endif
     }
 }

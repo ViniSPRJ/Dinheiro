@@ -5,6 +5,13 @@ import SwiftUI
 /// mantendo o valor original como secundário. Sem câmbio, mantém agrupamento e totais na moeda original.
 struct AccountsScreen: View {
     let load: @Sendable () async throws -> AccountsDTO
+    @ObservedObject var offline: OfflineBalances
+    @State private var saved: (Date, [String: Decimal])?
+
+    init(load: @escaping @Sendable () async throws -> AccountsDTO, offline: OfflineBalances = OfflineBalances()) {
+        self.load = load
+        self.offline = offline
+    }
 
     @Environment(\.displayFX) private var fx
 
@@ -22,25 +29,60 @@ struct AccountsScreen: View {
     private static let emptyMessage = "Nenhuma conta encontrada."
 
     var body: some View {
-        content
+        VStack(spacing: 8) {
+            Toggle("Manter saldos offline nesta sessão (até 24 h)", isOn: Binding(
+                get: { offline.enabled },
+                set: { enabled in
+                    if enabled { offline.enable(); attempt += 1 }
+                    else { saved = nil; offline.disable() }
+                }
+            ))
+            .toggleStyle(.switch)
+            .padding(.horizontal)
+            if let warning = offline.warning { Text(warning).foregroundStyle(Color.warning) }
+            if let (date, balances) = saved, offline.enabled {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    if (0..<CachePolicy.maxSnapshotAge).contains(context.date.timeIntervalSince(date)) {
+                        VStack(alignment: .leading) {
+                            Text("Offline · Saldos ativos em " + date.formatted()).font(.headline)
+                            if balances.isEmpty { Text("Nenhum saldo ativo.") }
+                            ForEach(balances.keys.sorted(), id: \.self) { code in
+                                if let balance = balances[code] {
+                                    Text(Money(balance).formatted(code)).monospacedDigit()
+                                }
+                            }
+                        }
+                        .padding().background(Color.surface, in: RoundedRectangle(cornerRadius: 12))
+                    }
+                }
+            }
+            content
+        }
             .background(Color.bg)
             .environment(\.colorScheme, .dark)
             .navigationTitle("Contas")
             .task(id: attempt) {
                 guard !Task.isCancelled else { return }
+                saved = nil
                 if isFailure || isBlank { phase = .loading }
                 do {
                     try Task.checkCancellation()
                     let dto = try await load()
                     try Task.checkCancellation()
+                    offline.save(dto.activeBalances)
                     phase = dto.accounts.isEmpty ? .empty : .loaded(dto)
                 } catch is CancellationError {
                     // Ciclo cancelado (troca de tentativa/saída): manter estado.
                 } catch {
                     guard !Task.isCancelled else { return }
+                    if error as? APIError == .offline { saved = offline.read() }
+                    if error as? APIError == .forbidden { offline.disable() }
                     phase = .failure("Não foi possível carregar as contas.")
                 }
             }
+            #if os(macOS)
+            .focusedSceneValue(\.refreshDinheiro, retry)
+            #endif
             .toolbar {
                 ToolbarItem {
                     Button {

@@ -31,17 +31,29 @@ def extract_text(file_bytes: bytes, content_type: str) -> str:
 
 
 _TOTAL_PATTERN = re.compile(
-    r"(?:total|valor\s*total|valor)\s*[:\-]?\s*r?\$?\s*([\d.,]+)", re.IGNORECASE
+    r"(?:total|valor\s*total|valor)\s*[:\-]?\s*(?:(?:us|r)?\$|usd|brl)?\s*([0-9.,]+(?:[^\S\r\n]+[0-9.,]+)*)", re.IGNORECASE
 )
 _DATE_PATTERN = re.compile(r"(\d{2})[/.\-](\d{2})[/.\-](\d{2,4})")
 
 
 def _parse_amount(raw: str) -> Optional[float]:
-    cleaned = raw.strip().replace(".", "").replace(",", ".")
-    try:
-        return float(cleaned)
-    except ValueError:
+    # Require an unambiguous decimal separator. A lone 1.234 may be a
+    # thousands group or a recognition error and needs manual confirmation.
+    value = raw.strip()
+    # OCR frequently writes thin, nonbreaking or ordinary spaces between groups.
+    if re.fullmatch(r"[0-9]{1,3}(?:[ \u00a0\u202f\u2009][0-9]{3})+(?:[.,][0-9]{1,2})?", value):
+        value = "".join(value.split())
+    if re.fullmatch(r"[0-9]+", value):
+        normalized = value
+    elif re.fullmatch(r"(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+),[0-9]{1,2}", value):
+        normalized = value.replace(".", "").replace(",", ".")
+    elif re.fullmatch(r"(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)\.[0-9]{1,2}", value):
+        normalized = value.replace(",", "")
+    else:
         return None
+    if len(normalized.split(".")[0]) > 13:
+        return None
+    return float(normalized)
 
 
 def _parse_date(raw_text: str) -> Optional[str]:
@@ -76,7 +88,10 @@ def _parse_merchant(raw_text: str) -> Optional[str]:
 def parse_receipt_fields(raw_text: str) -> Dict[str, Any]:
     """Best-effort extraction of amount/date/merchant from OCR'd receipt text."""
     amounts = [a for a in (_parse_amount(m) for m in _TOTAL_PATTERN.findall(raw_text)) if a is not None]
-    amount = max(amounts) if amounts else None
+    # This API has no currency field. Never prefill a dollar amount as BRL
+    # or compare nominal amounts across currencies.
+    has_dollar = re.search(r"(?i)\bUSD\b|US\s*\$|(?<![Rr])\$", raw_text)
+    amount = max(amounts) if amounts and not has_dollar else None
 
     return {
         "amount": amount,

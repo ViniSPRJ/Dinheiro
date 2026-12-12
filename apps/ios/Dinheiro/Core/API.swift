@@ -4,7 +4,7 @@ import FoundationNetworking
 #endif
 
 enum APIError: LocalizedError, Equatable {
-    case address, credentials, expired, forbidden, unavailable, invalidResponse
+    case address, credentials, expired, forbidden, offline, unavailable, invalidResponse
 
     var errorDescription: String? {
         switch self {
@@ -13,6 +13,7 @@ enum APIError: LocalizedError, Equatable {
         case .expired: return "Sessão expirada. Saia e entre novamente."
         case .forbidden: return "Acesso negado."
         case .invalidResponse: return "Resposta inválida do servidor."
+        case .offline: return "Sem conexão com o servidor."
         case .unavailable: return "Não foi possível acessar o servidor. Confira o endereço e tente novamente."
         }
     }
@@ -181,6 +182,11 @@ actor API {
         catch {
             if closed { throw APIError.expired }
             try Task.checkCancellation()
+            if body == nil, let network = error as? URLError,
+               [.notConnectedToInternet, .networkConnectionLost, .cannotConnectToHost,
+                .cannotFindHost, .dnsLookupFailed].contains(network.code) {
+                throw APIError.offline
+            }
             throw APIError.unavailable
         }
         if closed && path != "auth/logout" { throw APIError.expired }

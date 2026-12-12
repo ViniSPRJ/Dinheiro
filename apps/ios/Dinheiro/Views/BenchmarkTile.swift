@@ -1,42 +1,28 @@
 import SwiftUI
 
 struct BenchmarkTile: View {
-    var accountYTD: Double
-    var indexYTD: Double
-    var indexLabel: String
-
-    var diff: Double { accountYTD - indexYTD }
+    let benchmark: BenchmarkDTO
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Comparado a \(indexLabel)").font(.caption).bold().foregroundColor(.muted).textCase(.uppercase)
-            
-            HStack {
-                VStack(alignment: .leading) {
-                    Text("Você").font(.caption).foregroundColor(.muted)
-                    Text("\(String(format: "%.2f", accountYTD))%").font(.title3).bold().foregroundColor(.text)
-                }
-                Spacer()
-                VStack(alignment: .trailing) {
-                    Text(indexLabel).font(.caption).foregroundColor(.muted)
-                    Text("\(String(format: "%.2f", indexYTD))%").font(.headline).fontWeight(.regular).foregroundColor(.muted)
-                }
+        switch benchmark {
+        case .unavailable:
+            Text("Histórico insuficiente para comparar a carteira.")
+        case .available(let days, let portfolio, let indices):
+            Text("Janela consultada · \(days) dias").font(.subheadline)
+            LabeledContent("Carteira", value: percent(portfolio.cumulativeReturnPercent))
+            if indices.isEmpty {
+                Text("Nenhum índice disponível.")
             }
-            
-            HStack {
-                Image(systemName: diff >= 0 ? "arrow.up.right" : "arrow.down.right")
-                Text("\(diff >= 0 ? "Acima" : "Abaixo") por \(String(format: "%.2f", abs(diff))) pp")
+            ForEach(indices.indices, id: \.self) { i in
+                let index = indices[i]
+                LabeledContent(index.name, value: index.observedPercent.map(percent) ?? "Sem observações")
             }
-            .font(.footnote)
-            .fontWeight(.medium)
-            .foregroundColor(diff >= 0 ? .success : .danger)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(diff >= 0 ? Color.success.opacity(0.1) : Color.danger.opacity(0.1))
-            .cornerRadius(8)
+            Text("A API não confirma a moeda base nem as datas efetivas de cada série. A diferença em pontos percentuais está indisponível.")
+                .font(.footnote).foregroundStyle(Color.muted)
         }
-        .padding(16)
-        .background(Color.surface)
-        .cornerRadius(12)
+    }
+
+    private func percent(_ value: Decimal) -> String {
+        value.formatted(.number.locale(Locale(identifier: "pt_BR")).precision(.fractionLength(2))) + "%"
     }
 }

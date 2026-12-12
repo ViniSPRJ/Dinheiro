@@ -3,12 +3,37 @@ import SwiftUI
 struct FinanceViews: View {
     let section: AppSection
     let repository: FinanceRepository
+    @EnvironmentObject private var offline: OfflineBalances
+    @State private var entryDemo = false
+    #if os(macOS)
+    @State private var advisorDemo = false
+    #endif
     @State private var revision = 0
 
     var body: some View {
         screen
             .id(revision)
+            #if os(macOS)
+            .focusedSceneValue(\.refreshDinheiro, section == .accounts || section == .entries ? nil : { revision += 1 })
+            #endif
+            .sheet(isPresented: $entryDemo) {
+                EntryForm()
+                    #if os(macOS)
+                    .frame(minWidth: 480, minHeight: 500)
+                    #endif
+            }
+            #if os(macOS)
+            .sheet(isPresented: $advisorDemo) { AdvisorPreview() }
+            #endif
             .toolbar {
+                if section == .entries {
+                    Button("Simular lançamento", systemImage: "plus.circle") { entryDemo = true }
+                }
+                #if os(macOS)
+                if section == .overview {
+                    Button("Prévia do copiloto", systemImage: "sparkles") { advisorDemo = true }
+                }
+                #endif
                 if section != .accounts && section != .entries {
                     Button { revision += 1 } label: {
                         Label("Atualizar", systemImage: "arrow.clockwise")
@@ -23,11 +48,15 @@ struct FinanceViews: View {
         case .overview:
             OverviewScreen(dashboard: repository.dashboard, flow: repository.cashFlow)
         case .accounts:
-            AccountsScreen(load: repository.accounts)
+            AccountsScreen(load: repository.accounts, offline: offline)
         case .entries:
             StatementScreen(load: repository.statement)
         case .portfolio:
-            PortfolioScreen(load: repository.portfolio, review: repository.dailyReview)
+            PortfolioScreen(load: repository.portfolio, review: repository.dailyReview,
+                            details: InvestmentDetails(dividends: repository.dividends,
+                                                       benchmark: repository.benchmark, tax: repository.tax))
+        case .planning:
+            PlanningScreen(budgets: repository.budgets, goals: repository.goals)
         }
     }
 }

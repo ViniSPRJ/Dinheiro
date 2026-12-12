@@ -39,6 +39,7 @@ struct ContentView: View {
                                 }
                             }
                         }
+                        .environmentObject(session.offline)
                         .id(session.identity)
                         .privacySensitive()
                     }

@@ -1,0 +1,41 @@
+# D08 · Importação segura no Mac e no iPad
+
+**Proposta para revisão após B12 e [D01](escrita.md).** Base `21d54e1`. Esta etapa especifica o fluxo. Nenhum arquivo foi enviado e nenhum lançamento foi criado. A liberação de importação real exige novos cartões conforme o [PRD](../PRD.md).
+
+## Capacidades verificadas no código
+
+| Entrada | Implementação encontrada | Efeito |
+|---|---|---|
+| Foto ou PDF de recibo na web | [Formulário](../../../apps/web/src/components/features/TransactionModal.tsx), linhas 180–208 e 242–254. O seletor aceita `image/*` e `application/pdf`. | Selecionar envia o arquivo para extração. Valor, data e estabelecimento podem preencher campos. Salvar é uma ação separada. |
+| Recibo na API | [Rotas](../../../apps/api/src/routes/transaction.routes.ts), linhas 7–17, e [controlador](../../../apps/api/src/controllers/transaction.controller.ts), linhas 508–538. `POST /api/transactions/extract-receipt` autenticado, um campo multipart `file` em memória, até 10 MiB. | A extração não cria transação. A API pode responder HTTP 200 com `available: false`. Manter entrada manual disponível. |
+| CSV e OFX | [Controlador](../../../apps/api/src/controllers/transaction.controller.ts), linhas 500–506. `POST /api/transactions/import` responde HTTP 501. | Não interpreta nem grava linhas. |
+| Planilhas XLSX e aplicativo Apple | Sem leitor XLSX identificado nas aplicações. Nenhum seletor de arquivo ou integração com a extração de recibos localizado em `apps/ios/Dinheiro`. | Nenhum desses fluxos está comprovado no app nativo. |
+
+O [cliente de OCR](../../../apps/api/src/services/receiptService.ts) encaminha identificador do usuário, arquivo e nome ao serviço configurado. O [serviço](../../../apps/ml-service/app/main.py) tenta sugerir categoria e devolve também texto bruto. O [parser](../../../apps/ml-service/app/services/receipt_parser.py) rasteriza o PDF, lê imagens com Pillow e executa Tesseract em português. Procura uma única combinação de estabelecimento, data e maior total. Um extrato de várias linhas ou um PDF com vários recibos exige outro fluxo. O parser da base convertia `12.34` em `1234`. A correção aceita casas decimais com ponto ou vírgula e recusa `1.234` isolado por ambiguidade. Com marcadores USD, US$ ou dólar avulso, inclusive em recibos mistos, a extração deixa o valor em branco enquanto o contrato não transportar a moeda. A correção também trata espaços de agrupamento e rejeita grupos malformados. Os [testes existentes](../../../apps/ml-service/app/services/test_receipt_parser.py) partem de texto, sem comprovar OCR de arquivos reais.
+
+## Prévia proposta
+
+1. Selecionar no app Arquivos ou no Finder. Ler apenas o arquivo escolhido. Validar assinatura, tamanho e formato antes de processar. Exibir o destino e pedir consentimento antes de enviar qualquer conteúdo. O piloto usa apenas exemplos sintéticos locais. Nenhum envio a LLM ou criação automática.
+2. Para imagem ou PDF, distinguir recibo único de extrato. No recibo, revisar visualmente documento, valor, moeda, data e descrição. Bloquear arquivos protegidos, ilegíveis ou com múltiplos totais ambíguos. Para extratos, exigir mapeamento de linhas e reconciliação por período e conta.
+3. Para CSV, confirmar codificação, separador, formato de data, coluna de sinal e casas decimais. Para XLSX, escolher aba e intervalo visíveis e aceitar somente valores literais. Rejeitar fórmulas, macros e referências externas. Para OFX, validar conta, moeda, sinal e identificador bancário `FITID`. Não resolver entidades ou recursos externos.
+4. Validar limites de páginas, pixels, linhas, tamanho descompactado e tempo de processamento antes da liberação. Esses limites ainda precisam de medição. Os 10 MiB observados valem só para o upload de recibo e não limitam a expansão do conteúdo. Sem limites definidos, manter bloqueado.
+5. Exibir linha original, motivo de recusa e resultado normalizado. Aplicar a validação de D01. Exigir conta de destino e moeda de origem BRL ou USD explícita e compatível. Mostrar créditos e débitos por moeda. Não converter a origem com a PTAX de exibição.
+6. Distinguir duplicata comprovada de coincidência provável. No mesmo servidor, usuário e conta, usar identificador estável da origem e verificar conteúdo. Identificador repetido com dados divergentes exige resolução. Sem identificador, comparar conta, moeda, data, quantia com sinal e descrição normalizada apenas para sinalizar revisão. Nunca eliminar automaticamente dois pagamentos semelhantes.
+7. Contabilizar cada linha uma vez. Uma linha inválida ou ambígua fica rejeitada até correção. Entre as válidas, separar repetições comprovadas e aceitar o restante apenas na prévia. Cancelar descarta conteúdo temporário, inclusive ao trocar de sessão. Não registrar arquivo, nome, texto OCR ou dados financeiros em logs.
+
+## Ensaio sintético sem upload
+
+Exemplo de arquivo CSV com separador de ponto e vírgula e decimal com vírgula. A é uma conta BRL, C é uma conta USD. O segundo arquivo idêntico deve ser reconhecido na mesma prévia simulada.
+
+```csv
+origem;conta;data;descricao;moeda;valor
+a1;A;2026-12-10;Reembolso;BRL;20,00
+a2;C;2026-12-10;Livro;USD;-12,50
+a1;A;2026-12-10;Reembolso;BRL;20,00
+a3;A;2026-02-29;Data invalida;BRL;-5,00
+a4;C;2026-12-10;Moeda divergente;BRL;1,00
+```
+
+Resultado esperado na primeira leitura com origem e identificadores estáveis, sem registros anteriores. **5 linhas = 2 aceitas + 2 rejeitadas + 1 repetida**. Crédito de R$ 20,00 e débito de US$ 12,50. Cancelar deixa zero gravações. Reabrir após cancelar não pode marcar as linhas como importadas.
+
+Antes de liberar envio, exigir prévia autenticada sem mutação, confirmação vinculada ao conteúdo revisado, deduplicação concorrente garantida no servidor e recibo por lote e linha. Uma tentativa repetida precisa retornar o resultado anterior sem alterar saldos novamente. Em resultado incerto, consultar o lote antes de permitir nova ação. Até haver esse contrato, manter o envio desativado.

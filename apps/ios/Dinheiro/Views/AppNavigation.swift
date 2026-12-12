@@ -6,6 +6,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     case accounts = "Contas"
     case entries = "Lançamentos"
     case portfolio = "Carteira"
+    case planning = "Planejamento"
 
     var id: String { rawValue }
 
@@ -17,6 +18,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .accounts: return "creditcard.fill"
         case .entries: return "list.bullet.rectangle.fill"
         case .portfolio: return "chart.line.uptrend.xyaxis"
+        case .planning: return "target"
         }
     }
 }
@@ -48,6 +50,7 @@ struct AppNavigation<Content: View>: View {
         }
         #else
         sidebarNavigation
+            .focusedSceneValue(\.navigateDinheiro, { selection = $0 })
         #endif
     }
 
@@ -127,10 +130,10 @@ struct AppNavigation<Content: View>: View {
 
     // MARK: - Helpers
 
-    /// Atalhos cmd+1..4 na ordem de AppSection.allCases.
+    /// Atalhos cmd+1..5 na ordem de AppSection.allCases.
     private func shortcutKey(for section: AppSection) -> KeyEquivalent {
         guard let index = AppSection.allCases.firstIndex(of: section) else { return "1" }
-        let digits = ["1", "2", "3", "4"]
+        let digits = ["1", "2", "3", "4", "5"]
         return KeyEquivalent(Character(digits[min(index, digits.count - 1)]))
     }
 }

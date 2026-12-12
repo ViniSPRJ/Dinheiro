@@ -10,13 +10,15 @@ struct PortfolioScreen: View {
     @Environment(\.displayFX) private var fx
     let load: LoadPortfolio
     let review: LoadReview
+    let details: InvestmentDetails?
 
     @State private var portfolio: FetchState<PortfolioDTO> = .loading
     @State private var reviewState: FetchState<ReviewDTO> = .loading
     @State private var portfolioAttempt = 0
     @State private var reviewAttempt = 0
 
-    init(load: @escaping LoadPortfolio, review: @escaping LoadReview) {
+    init(load: @escaping LoadPortfolio, review: @escaping LoadReview, details: InvestmentDetails? = nil) {
+        self.details = details
         self.load = load
         self.review = review
     }
@@ -26,6 +28,7 @@ struct PortfolioScreen: View {
             VStack(alignment: .leading, spacing: 16) {
                 capitalSection
                 reviewSection
+                details
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .topLeading)
