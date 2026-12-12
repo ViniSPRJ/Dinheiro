@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 /// Formulário de entrada: endereço do servidor, e-mail e senha.
 /// Não persiste nada. Endereço, e-mail e senha vivem só no estado da view.
@@ -30,8 +33,19 @@ struct LoginForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            #if os(macOS)
+            HStack(spacing: 12) {
+                Image(nsImage: NSApplication.shared.applicationIconImage)
+                    .resizable()
+                    .frame(width: 44, height: 44)
+                    .accessibilityHidden(true)
+                Text("Dinheiro")
+                    .font(.largeTitle.bold())
+            }
+            #else
             Label("Dinheiro", systemImage: "chart.line.uptrend.xyaxis")
                 .font(.largeTitle.bold())
+            #endif
             Text("Entre com sua conta do Dinheiro.")
                 .foregroundStyle(Color.muted)
 

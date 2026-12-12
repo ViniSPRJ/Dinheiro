@@ -20,6 +20,17 @@ xcrun xcresulttool get test-results summary --path "$out/Debug.xcresult"
 xcodebuild -project "$p" -scheme Dinheiro -destination "platform=macOS,arch=arm64,id=$DESTINO" -derivedDataPath "$out/Derived" -configuration Release build
 ```
 
+## Navegação autenticada no Mac com a API local
+
+Em 12/12/2026, a partir de `519a1b9`, o app Debug rodou pelo Xcode contra uma cópia de `apps/api` com os middlewares, controladores e rotas do repositório. A inicialização temporária restringiu o servidor ao loopback, omitiu os agendadores e usou PostgreSQL 17 isolado por socket privado. Foram criados dois usuários sintéticos, sem dados pessoais ou acesso a produção. M1 ficou desativado. Nenhum endereço ou segredo de teste foi incluído no app.
+
+- A primeira sessão abriu Visão geral. Contas mostrou R$ 100 e US$ 20 separados. Lançamentos percorreu as páginas 1 → 2 → 1 de 52 registros e mostrou 29/02/2024 na segunda página. Carteira preservou a posição de custo 120 ao atualizar.
+- O bloqueio retirou os dados da janela. Após sair pela tela bloqueada e entrar com o segundo usuário, só apareceu a conta de R$ 40. Extrato e carteira estavam vazios. Sair pela barra lateral devolveu o formulário limpo.
+- Com o ícone azul-violeta integrado, a repetição usou um token de acesso de 12 segundos e os atalhos ⌘1 a ⌘4. Contas e lançamentos retornaram 401 em paralelo. Houve um único POST de renovação com resposta 200, seguido das duas consultas com 200. As seis rotas de leitura tiveram respostas 200. O logout retornou 200 e os quatro registros de renovação dos ensaios estavam revogados no PostgreSQL.
+- Os builds macOS Debug e Release incluíram AppIcon.icns e Assets.car. O Xcode confirmou 99 testes aprovados em Debug. O ícone também apareceu no cabeçalho de entrada.
+
+**Limites.** O servidor não identifica a moeda dos agregados e do custo de aquisição. A tela ocultou totais e gráfico e identificou o custo sem moeda. A rodada local usou HTTP em Debug. Permanecem pendentes HTTPS com cookie Secure, biometria, M1 ativo, acessibilidade completa, medições e os destinos móveis.
+
 ## Histórico da primeira validação com Command Line Tools
 
 - macOS 27.2.1 arm64, Apple Swift 6.4.2, modo Swift 6, SDK macOS 26.5 das Command Line Tools, mínimo provisório macOS 14. O SDK padrão 27.2 não carregou SwiftUIMacros nesta instalação.
