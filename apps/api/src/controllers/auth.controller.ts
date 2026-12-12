@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import type { Prisma } from '@prisma/client';
 import { Request, Response, NextFunction } from 'express';
 import bcrypt from 'bcrypt';
 import jwt, { SignOptions } from 'jsonwebtoken';
@@ -40,23 +42,29 @@ function generateAccessToken(userId: string, email: string): string {
 
 function generateRefreshToken(userId: string): string {
   return jwt.sign(
-    { sub: userId },
+    { sub: userId, jti: randomUUID() },
     config.jwt.refreshSecret,
     { expiresIn: config.jwt.refreshExpiresIn } as SignOptions
   );
 }
 
-async function saveRefreshToken(userId: string, token: string): Promise<void> {
+async function saveRefreshToken(userId: string, token: string, db: Prisma.TransactionClient = prisma, sessionId: string = randomUUID()): Promise<void> {
   const expiresAt = new Date();
   expiresAt.setDate(expiresAt.getDate() + 7); // 7 days
 
-  await prisma.refreshToken.create({
+  await db.refreshToken.create({
     data: {
       token,
+      sessionId,
       userId,
       expiresAt,
     },
   });
+}
+
+// Serialize rotation and logout even when they hold different generations of a cookie.
+async function lockSessions(tx: Prisma.TransactionClient, userId: string) {
+  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
 }
 
 export class AuthController {
@@ -218,18 +226,22 @@ export class AuthController {
         throw new UnauthorizedError('User not found');
       }
 
-      // Revoke old refresh token
-      await prisma.refreshToken.update({
-        where: { token: refreshToken },
-        data: { revokedAt: new Date() },
-      });
-
-      // Generate new tokens
       const newAccessToken = generateAccessToken(user.id, user.email);
       const newRefreshToken = generateRefreshToken(user.id);
 
-      // Save new refresh token
-      await saveRefreshToken(user.id, newRefreshToken);
+      // Consume and replace atomically, including concurrent requests from the same session.
+      await prisma.$transaction(async (tx) => {
+        await lockSessions(tx, user.id);
+        const now = new Date();
+        const consumed = await tx.refreshToken.updateMany({
+          where: { token: refreshToken, userId: user.id, revokedAt: null, expiresAt: { gt: now } },
+          data: { revokedAt: now },
+        });
+        if (consumed.count !== 1) {
+          throw new UnauthorizedError('Refresh token is invalid or expired');
+        }
+        await saveRefreshToken(user.id, newRefreshToken, tx, storedToken.sessionId ?? storedToken.id);
+      });
 
       // Set new refresh token as httpOnly cookie
       res.cookie('refreshToken', newRefreshToken, {
@@ -254,11 +266,20 @@ export class AuthController {
     try {
       const refreshToken = req.cookies.refreshToken;
 
-      if (refreshToken) {
-        // Revoke refresh token
-        await prisma.refreshToken.updateMany({
-          where: { token: refreshToken },
-          data: { revokedAt: new Date() },
+      const userId = req.userId;
+      if (refreshToken && userId) {
+        await prisma.$transaction(async (tx) => {
+          await lockSessions(tx, userId);
+          const current = await tx.refreshToken.findUnique({ where: { token: refreshToken } });
+          if (!current || current.userId !== userId) return;
+          // Pre-migration cookies use their row ID as the root of the session.
+          await tx.refreshToken.updateMany({
+            where: {
+              userId, revokedAt: null,
+              OR: [{ id: current.id }, { sessionId: current.sessionId ?? current.id }],
+            },
+            data: { revokedAt: new Date() },
+          });
         });
       }
 

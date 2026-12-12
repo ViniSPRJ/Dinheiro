@@ -1,12 +1,21 @@
 import SwiftUI
 
 struct MetricCard: View {
+    #if os(macOS)
     @Environment(\.dynamicTypeSize) private var typeSize
+    #endif
 
-    // No Mac as fontes semânticas não acompanham o tamanho de acessibilidade do SwiftUI.
     private var valueFont: Font {
         #if os(macOS)
-        if typeSize.isAccessibilitySize { return .system(size: 32) }
+        // ScaledMetric mantém o mesmo tamanho nos níveis de acessibilidade do Mac.
+        switch typeSize {
+        case .accessibility1: return .system(size: 32)
+        case .accessibility2: return .system(size: 36)
+        case .accessibility3: return .system(size: 40)
+        case .accessibility4: return .system(size: 44)
+        case .accessibility5: return .system(size: 48)
+        default: break
+        }
         #endif
         return .title2
     }

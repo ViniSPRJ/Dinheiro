@@ -49,6 +49,8 @@ struct AccountsScreen: View {
                         Label("Atualizar", systemImage: "arrow.clockwise")
                     }
                     .accessibilityHint("Recarrega a lista de contas")
+                    // Cmd+R atualiza Contas. FinanceViews oculta o botão global nesta seção.
+                    .keyboardShortcut("r", modifiers: .command)
                 }
             }
     }

@@ -38,8 +38,15 @@ struct CurrencyDisplay<Content: View>: View {
                     Text("PTAX venda · \(date) · US$ 1 = R$ \(rate)")
                         .monospacedDigit()
                         .help("Banco Central do Brasil. Uma taxa de referência para todos os períodos, inclusive lançamentos anteriores.")
+                } else if loading {
+                    Text("Consultando cotação PTAX…")
                 } else {
-                    Text(loading ? "Consultando PTAX…" : "Sem cotação · valores na moeda original")
+                    // Texto sem valores. Totais convertidos ficam indisponíveis; lançamentos e contas
+                    // continuam na moeda original quando não há conversão.
+                    Text("Sem PTAX, os totais que exigem conversão ficam indisponíveis.")
+                        .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.leading)
+                        .foregroundStyle(Color.muted)
                 }
                 Button { refresh += 1 } label: { Image(systemName: "arrow.triangle.2.circlepath") }
                     .buttonStyle(.plain)
@@ -66,5 +73,27 @@ struct CurrencyDisplay<Content: View>: View {
                 do { try await Task.sleep(for: .seconds(900)) } catch { return }
             }
         }
+        // Anuncia só a mudança de situação da cotação, sem taxa, valores ou saldos.
+        .onChange(of: quoteState) { _, state in
+            switch state {
+            case .loading:
+                break
+            case .available:
+                AccessibilityNotification.Announcement("Cotação PTAX atualizada.").post()
+            case .unavailable:
+                AccessibilityNotification.Announcement("Sem cotação PTAX. Totais convertidos ficam indisponíveis.").post()
+            }
+        }
+    }
+
+    private enum QuoteState: Equatable {
+        case loading
+        case available
+        case unavailable
+    }
+
+    private var quoteState: QuoteState {
+        if quote != nil { return .available }
+        return loading ? .loading : .unavailable
     }
 }

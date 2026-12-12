@@ -2,6 +2,33 @@
 
 **Bloqueada para homologação.** A00–B11 cobrem a implementação local para macOS. A base é `49b116e7e6c091e7490be81611fe156655e074c8` em `feat/apple-native`, com alterações ainda sem commit no primeiro ensaio. O executável Release daquele ensaio tem SHA-256 `d5a1709b370c8880aa0789cd4338ad8666e9faf48be1e43323017068dd8326fe`. Repetir as verificações para qualquer nova revisão.
 
+## B12 · Rodada 5 em 12/12/2026
+
+Base `c4c1b01` com as correções desta rodada. Mac M5 Max arm64, macOS 27.2.1, Xcode 27.2. Esta seção atualiza as pendências dos ensaios anteriores. B12 permanece bloqueada para homologação.
+
+### Sessão HTTPS local
+
+API Express isolada em loopback, banco PostgreSQL 17 descartável e dados sintéticos. O processo local usou a configuração de cookie de produção. Um cliente Swift de ensaio usou o transporte injetável de API, validou identidade, porta e cadeia com uma CA temporária exclusiva da sessão e recusou redirecionamentos. A confiança do sistema e o app distribuível permaneceram intactos. Login, renovação imediata, leitura de contas e saída retornaram 200. Login e renovação enviaram cookie Secure e HttpOnly. Após os ensaios, 43 de 43 registros de renovação da cópia de teste estavam revogados.
+
+- A06 · Antes da correção, renovar no mesmo segundo do login retornou 409 por colisão. O token de renovação agora inclui um identificador aleatório. Na disputa pelo mesmo cookie, apenas uma renovação vence e a outra recebe 401.
+- A06 · A saída com o cookie anterior deixava o sucessor ativo. Agora saída e rotação usam transações serializadas por usuário e a saída revoga a cadeia de renovação da sessão, preservando outro dispositivo. O teste cobre registros novos e legados. O prazo de validade dos tokens de acesso já emitidos permanece o mesmo.
+- Implantação futura exige aplicar também `20261212010000_refresh_session` e gerar o cliente Prisma antes de subir a API. Em banco vazio, todas as migrações passaram. TypeScript sem erros e 55 testes da API aprovados. Para reproduzir, seguir o comando da rodada de moedas abaixo e acrescentar `DINHEIRO_AUTH_DISPOSABLE_DB=true`.
+
+### Tempos do painel
+
+Dez sessões consecutivas no mesmo processo Swift otimizado, em janela de 1100 × 760, com a mesma conta sintética. Cópia temporária instrumentada com SessionStore, AppNavigation, CurrencyDisplay, FinanceViews e OverviewScreen. A medição de entrada começa na chamada a signIn. A atualização incrementa a mesma revisão usada pelo botão. Ambas terminam quando o cartão de patrimônio tem valor e o gráfico de seis meses aparece no SwiftUI. Relógio monotônico e verificação a cada 2 ms. URLCache desativado, 20 respostas 200 para o resumo, 20 para o fluxo e dez para a PTAX, sujeita ao cache do servidor. A medição exclui abertura do processo, digitação e latência física da tela. O ensaio usa instrumentação temporária fora do repositório.
+
+| Operação | Mediana | Pior caso | Amostras em ms |
+|---|---:|---:|---|
+| Entrada | 234,6 ms | 393,2 ms | 393,2 · 238,1 · 238,6 · 232,4 · 236,0 · 234,5 · 232,3 · 234,6 · 234,3 · 233,9 |
+| Atualização | 34,2 ms | 46,3 ms | 46,3 · 35,2 · 34,1 · 33,6 · 34,4 · 34,7 · 35,6 · 33,4 · 30,6 · 33,0 |
+
+### Interface e limites
+
+Debug e Release compilados. Xcode Debug aprovou 115 testes sem falhas ou omissões. O teste com NSHostingView confirma aumento da altura do cartão em largura de 215 pontos nos níveis de acessibilidade 1 e 5. SwiftPM aprovou 110 testes por configuração no núcleo sem mudanças. Contas recebeu ⌘R e a ausência de PTAX agora informa a limitação dos totais convertidos. O anúncio de acessibilidade omite saldos.
+
+Ainda faltam o servidor de homologação com TLS confiável pelo app original, autenticação do proprietário no Mac, leitura real com VoiceOver, teclado completo incluindo o novo atalho, recuperação de falha na interface e destinos móveis. As medições locais não definem uma meta de produção.
+
 ## Atualização de 12/12 — moeda de exibição e M1
 
 A partir de `c7ec8ec`, foram resolvidas localmente as limitações anteriores de moeda do painel e do gráfico para registros com origem conhecida. O [contrato atualizado](contrato.md) descreve os requisitos de implantação e os limites da conversão.

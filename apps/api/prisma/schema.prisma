@@ -683,6 +683,7 @@ model NetWorthSnapshot {
 // ============ REFRESH TOKENS ============
 
 model RefreshToken {
+  sessionId String?
   id        String   @id @default(cuid())
   token     String   @unique
   userId    String
@@ -692,6 +693,7 @@ model RefreshToken {
 
   @@index([userId])
   @@index([token])
+  @@index([sessionId])
 }
 
 // ============ PERSONAL INFLATION & WEALTH INTELLIGENCE ============
