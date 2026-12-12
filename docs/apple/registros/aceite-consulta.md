@@ -2,6 +2,19 @@
 
 **Bloqueada para homologação.** A00–B11 cobrem a implementação local para macOS. A base é `49b116e7e6c091e7490be81611fe156655e074c8` em `feat/apple-native`, com alterações ainda sem commit no primeiro ensaio. O executável Release daquele ensaio tem SHA-256 `d5a1709b370c8880aa0789cd4338ad8666e9faf48be1e43323017068dd8326fe`. Repetir as verificações para qualquer nova revisão.
 
+## B12 · Rodada 7 em 12/12/2026
+
+Base `69ba268`, Debug, Xcode 27.2 (27B52). Ensaio isolado de falha parcial da avaliação diária M1 com servidor HTTP sintético em loopback. O login simulado não verifica credenciais. As cópias de teste e o servidor ficaram fora do repositório.
+
+| Destino | Evidência |
+|---|---|
+| iPhone 18 Pro e iPad Pro 13″ M5, simuladores iOS 27.2 da rodada 6 | Um XCUITest aprovado por destino em `R7/testM1()`. Entrada pelo formulário, abertura de Carteira, posição presente durante a falha, toque em Tentar novamente e conferência da posição, subtotal 120,00 e duas ausências. Sem o marcador da proposta nem o rótulo de total analisado. Posição e subtotal continuaram presentes em paisagem. O registro de atividades confirma a rotação para paisagem e o retorno a retrato. |
+| Mac M5 Max | XCUITest não iniciou com a sessão do Mac bloqueada. No teste hospedado `Mac/testReview()`, a captura de PortfolioScreen em NSHostingView mostrou capital e posição de R$ 90,00 ao lado da falha. A segunda captura manteve ambos e mostrou subtotal de R$ 120,00, duas posições sem marcação válida e aviso de que o valor não é o total. Sem peso ou proposta. O teste usou uma cópia instrumentada de LoadStateView para invocar a ação do botão diretamente. Falta verificar o clique no aplicativo completo. |
+
+Para repetir em cópia descartável, usar identificadores de teste e um alvo de UI nos simuladores. Executar `xcodebuild -project Dinheiro.xcodeproj -scheme Dinheiro -destination "platform=iOS Simulator,id=$ID" -parallel-testing-enabled NO test`. No Mac usar o alvo de testes hospedados com `-destination "platform=macOS,arch=arm64"`. Servir uma posição BRL de custo 90 em investments. Responder 503 somente na primeira chamada a advisor/daily-review. Na repetição devolver 200 com enabled verdadeiro, result.state complete e report.valuation incomplete em BRL com knownSubtotal 120 e missingCount 2. Incluir total, peso e proposta sentinelas na resposta parcial. Nas três execuções finais houve uma consulta de posições e duas de avaliação, sem novo login. O coletor de diagnóstico do iPad não encontrou simctl ao encerrar. O resultado xcresult registrou o teste aprovado.
+
+B12 segue bloqueada. Faltam o ensaio interativo do M1 no Mac, HTTPS de homologação, autenticação do proprietário, VoiceOver falado, teclado completo e demais cenários e medições móveis. A rotação verificada cobre somente Carteira.
+
 ## B12 · Rodada 6 em 12/12/2026
 
 Base `21d54e1` com a correção de seleção e recuperação. Xcode 27.2. A barra lateral usava um inicializador de List indisponível em iOS. A seleção opcional preserva a seção ativa ao receber valor vazio.
