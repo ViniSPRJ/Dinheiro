@@ -486,9 +486,9 @@
       ],
       "card": "tarefas/B12.md",
       "status": "bloqueada",
-      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
-      "attempt": 1,
-      "evidence": "Ver registros/aceite-consulta.md. Faltam Xcode, destinos Apple, homologação de sessão e matriz completa.",
+      "baseSHA": "858d465204859724e1354e6309fe10a90baab9e7",
+      "attempt": 2,
+      "evidence": "Xcode 27.2 macOS arm64. Builds Debug e Release aprovados, 99/99 testes em Debug. Ver registros/aceite-consulta.md. Pendentes iPhone, iPad e matriz completa de homologação.",
       "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
       "scope": "Código e verificações locais macOS. Aceite completo em B12."
     },

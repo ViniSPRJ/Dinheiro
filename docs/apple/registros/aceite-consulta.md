@@ -1,13 +1,31 @@
 # B12 — Aceite da consulta em 12/12/2026
 
-**Bloqueada para homologação.** A00–B11 cobrem a implementação local para macOS. A base é `49b116e7e6c091e7490be81611fe156655e074c8` em `feat/apple-native`, com alterações locais sem commit. O executável Release testado tem SHA-256 `d5a1709b370c8880aa0789cd4338ad8666e9faf48be1e43323017068dd8326fe`. Repetir as verificações para qualquer nova revisão.
+**Bloqueada para homologação.** A00–B11 cobrem a implementação local para macOS. A base é `49b116e7e6c091e7490be81611fe156655e074c8` em `feat/apple-native`, com alterações ainda sem commit no primeiro ensaio. O executável Release daquele ensaio tem SHA-256 `d5a1709b370c8880aa0789cd4338ad8666e9faf48be1e43323017068dd8326fe`. Repetir as verificações para qualquer nova revisão.
 
-## Ambiente e resultado
+## Validação pelo Xcode no Mac
+
+Em 12/12/2026, no commit `858d465204859724e1354e6309fe10a90baab9e7`, o Xcode 27.2 (27B52) com SDK macOS 27.2 reconheceu o esquema Dinheiro e os alvos Dinheiro e DinheiroTests. No destino My Mac arm64, os builds Debug e Release passaram. O relatório xcresult do teste em Debug confirmou **99 aprovados, zero falhas e zero ignorados**. Separadamente, os 95 testes do núcleo passaram em Debug e Release pelo SwiftPM sem configurar o plugin manualmente.
+
+O botão Run do Xcode abriu o app Debug na tela de entrada. Nenhuma credencial foi inserida. A extração de metadados de App Intents foi ignorada por falta de dependência do framework. O console registrou falha de conexão com `com.apple.linkd.autoShortcut` (4097). Isso não impediu a abertura nem os testes. Integrações com Atalhos não foram validadas.
+
+Para reproduzir na raiz, usar em DESTINO o ID arm64 de My Mac listado por showdestinations.
+
+```sh
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+p=apps/ios/Dinheiro.xcodeproj
+xcodebuild -project "$p" -scheme Dinheiro -showdestinations
+out=$(mktemp -d)
+xcodebuild -project "$p" -scheme Dinheiro -destination "platform=macOS,arch=arm64,id=${DESTINO:?}" -derivedDataPath "$out/Derived" -configuration Debug -resultBundlePath "$out/Debug.xcresult" build test
+xcrun xcresulttool get test-results summary --path "$out/Debug.xcresult"
+xcodebuild -project "$p" -scheme Dinheiro -destination "platform=macOS,arch=arm64,id=$DESTINO" -derivedDataPath "$out/Derived" -configuration Release build
+```
+
+## Histórico da primeira validação com Command Line Tools
 
 - macOS 27.2.1 arm64, Apple Swift 6.4.2, modo Swift 6, SDK macOS 26.5 das Command Line Tools, mínimo provisório macOS 14. O SDK padrão 27.2 não carregou SwiftUIMacros nesta instalação.
 - Compilação direta dos 28 fontes do app em Debug e Release. O pacote local em `apps/ios/.build/macOS/Dinheiro.app` abriu no login e o executável confere com o binário otimizado. Sem distribuição.
 - A02 — plutil e xmllint passaram. Os dois alvos do esquema correspondem aos grupos do projeto, com dez fontes em Tests e um em AppleTests. A checagem estática não comprova build pelo Xcode.
-- A06/A07/B11 — 95 testes do núcleo passaram em cada configuração. Os quatro testes de AppleTests passaram em ambas em pacote temporário com Core, Security, SessionStore e FinanceRepository. Houve também verificação de tipos dos testes contra o módulo do app. Falta execução hospedada no Xcode.
+- A06/A07/B11 — 95 testes do núcleo passaram em cada configuração. Os quatro testes de AppleTests passaram em ambas em pacote temporário com Core, Security, SessionStore e FinanceRepository. Houve também verificação de tipos dos testes contra o módulo do app. Naquele ensaio ainda faltava a execução hospedada no Xcode, confirmada depois no Mac.
 - Integration.swift, Server.swift e Acceptance.swift usaram transporte em memória. As saídas foram gravadas em sim.log, server.log e acceptance.log. teclado.txt transcreve a árvore de acessibilidade observada manualmente.
 - Um ensaio adicional em Debug (Loop.swift, loop.py e loop.log) executou URLSession em HTTP exclusivamente em 127.0.0.1 com porta temporária. Duas contas sintéticas consecutivas fizeram duas consultas concorrentes cada. O servidor verificou uma renovação por sessão, rotação do cookie HttpOnly restrito ao caminho de autenticação, envio no logout e ausência de cookie no próximo login. O servidor foi encerrado. Não houve validação de TLS, cookie Secure ou backend real. Evidências locais descartáveis em `apps/ios/.build/macOS/evidencias/` incluem logs, cenários Swift e imagens sintéticas dos componentes. Os registros por cartão estão em `../fila.json`.
 
@@ -23,7 +41,7 @@
 | A08, B11 | Erros e respostas vazias nos testes de núcleo e prévias. Server.swift simulou falhas de contas, gráfico e M1 sem perder extrato, painel e posições. | Repetir recuperação após perda real de conexão, vazio e expiração na interface. |
 | A09–A11, B12 | Na janela Release, Tab avançou do endereço ao e-mail e à senha protegida. Entrar ficou desabilitado com os campos vazios. | Testar fluxo completo com teclado, texto ampliado e VoiceOver. O protótipo mantém tema escuro. |
 
-## Reprodução a partir da raiz
+## Reprodução da primeira validação com Command Line Tools
 
 ```sh
 sdk=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk
@@ -39,6 +57,6 @@ xcodebuild -list -project apps/ios/Dinheiro.xcodeproj
 xcodebuild -project apps/ios/Dinheiro.xcodeproj -scheme Dinheiro -showdestinations
 ```
 
-O teste padrão precisou do caminho explícito do plugin Testing. Os comandos xcodebuild exigem Xcode completo. O diretório ativo é `/Library/Developer/CommandLineTools`. Sem destinos listados, não houve build nem test do esquema no Mac, iPhone ou iPad. Os simuladores móveis ficam fora do recorte atual.
+O teste padrão precisou do caminho explícito do plugin Testing. Os comandos xcodebuild exigem Xcode completo. Na primeira validação, o diretório ativo era `/Library/Developer/CommandLineTools`. Sem destinos listados, não houve build nem test do esquema no Mac, iPhone ou iPad. Os simuladores móveis ficam fora do recorte atual.
 
-Para concluir B12, executar build e test pelos IDs reais conforme SUPERVISOR.md, repetir a matriz nos três destinos com conta descartável e medir dez entradas e atualizações por destino, com mediana e pior caso. Essas medições ainda não foram feitas. Manter C–G pendentes até decisão explícita.
+Para concluir B12, executar build e test em iPhone e iPad pelos IDs reais conforme SUPERVISOR.md, repetir a matriz nos três destinos com conta descartável e medir dez entradas e atualizações por destino, com mediana e pior caso. Essas medições ainda não foram feitas. Manter C–G pendentes até decisão explícita.
