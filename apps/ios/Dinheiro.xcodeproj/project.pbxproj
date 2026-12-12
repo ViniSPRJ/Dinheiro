@@ -1,0 +1,248 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		D10000000000000000000001 = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					D1000000000000000000001E = {
+						TestTargetID = D10000000000000000000014;
+					};
+				};
+			};
+			buildConfigurationList = D1000000000000000000000A;
+			developmentRegion = "pt-BR";
+			knownRegions = ("pt-BR", Base);
+			mainGroup = D10000000000000000000002;
+			productRefGroup = D10000000000000000000003;
+			projectDirPath = "";
+			projectRoot = "";
+			preferredProjectObjectVersion = 77;
+			targets = (D10000000000000000000014, D1000000000000000000001E);
+		};
+		D10000000000000000000002 = {
+			isa = PBXGroup;
+			children = (D10000000000000000000004, D10000000000000000000005, D10000000000000000000006, D10000000000000000000003);
+			sourceTree = "<group>";
+		};
+		D10000000000000000000003 = {
+			isa = PBXGroup;
+			children = (D10000000000000000000015, D1000000000000000000001F);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000004 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Dinheiro;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000005 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000006 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = AppleTests;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000008 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D10000000000000000000001;
+			proxyType = 1;
+			remoteGlobalIDString = D10000000000000000000014;
+			remoteInfo = Dinheiro;
+		};
+		D10000000000000000000009 = {
+			isa = PBXTargetDependency;
+			target = D10000000000000000000014;
+			targetProxy = D10000000000000000000008;
+		};
+		D1000000000000000000000A = {
+			isa = XCConfigurationList;
+			buildConfigurations = (D1000000000000000000000B, D1000000000000000000000C);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D1000000000000000000000B = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				SWIFT_VERSION = 6.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				CLANG_ENABLE_MODULES = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				ENABLE_TESTABILITY = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+			};
+		};
+		D1000000000000000000000C = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				SWIFT_VERSION = 6.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				CLANG_ENABLE_MODULES = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+			};
+		};
+		D10000000000000000000014 = {
+			isa = PBXNativeTarget;
+			name = Dinheiro;
+			productName = Dinheiro;
+			productReference = D10000000000000000000015;
+			productType = "com.apple.product-type.application";
+			buildConfigurationList = D10000000000000000000019;
+			buildPhases = (D10000000000000000000016, D10000000000000000000017, D10000000000000000000018);
+			dependencies = ();
+			fileSystemSynchronizedGroups = (D10000000000000000000004);
+		};
+		D10000000000000000000015 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = Dinheiro.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		D10000000000000000000016 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D10000000000000000000017 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D10000000000000000000018 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D10000000000000000000019 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (D1000000000000000000001A, D1000000000000000000001B);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D1000000000000000000001A = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = local.dinheiro.Dinheiro;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				MARKETING_VERSION = 1.0;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*]" = YES;
+				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphone*]" = YES;
+			};
+		};
+		D1000000000000000000001B = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = local.dinheiro.Dinheiro;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				MARKETING_VERSION = 1.0;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*]" = YES;
+				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphone*]" = YES;
+			};
+		};
+		D1000000000000000000001E = {
+			isa = PBXNativeTarget;
+			name = DinheiroTests;
+			productName = DinheiroTests;
+			productReference = D1000000000000000000001F;
+			productType = "com.apple.product-type.bundle.unit-test";
+			buildConfigurationList = D10000000000000000000023;
+			buildPhases = (D10000000000000000000020, D10000000000000000000021, D10000000000000000000022);
+			dependencies = (D10000000000000000000009);
+			fileSystemSynchronizedGroups = (D10000000000000000000005, D10000000000000000000006);
+		};
+		D1000000000000000000001F = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = DinheiroTests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		D10000000000000000000020 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D10000000000000000000021 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D10000000000000000000022 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D10000000000000000000023 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (D10000000000000000000024, D10000000000000000000025);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D10000000000000000000024 = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = local.dinheiro.DinheiroTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				MARKETING_VERSION = 1.0;
+				CURRENT_PROJECT_VERSION = 1;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Dinheiro.app/Dinheiro";
+				"TEST_HOST[sdk=macosx*]" = "$(BUILT_PRODUCTS_DIR)/Dinheiro.app/Contents/MacOS/Dinheiro";
+			};
+		};
+		D10000000000000000000025 = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = local.dinheiro.DinheiroTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				MARKETING_VERSION = 1.0;
+				CURRENT_PROJECT_VERSION = 1;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Dinheiro.app/Dinheiro";
+				"TEST_HOST[sdk=macosx*]" = "$(BUILT_PRODUCTS_DIR)/Dinheiro.app/Contents/MacOS/Dinheiro";
+			};
+		};
+	};
+	rootObject = D10000000000000000000001;
+}

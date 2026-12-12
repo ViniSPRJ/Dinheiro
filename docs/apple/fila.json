@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "activePhase": null,
+  "activePhase": "B",
   "tasks": [
     {
       "id": "A00",
@@ -11,7 +11,12 @@
         "docs/apple/registros/base.md"
       ],
       "card": "tarefas/A00.md",
-      "status": "pendente"
+      "status": "aprovada",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "attempt": 1,
+      "evidence": "Inventário em registros/base.md. Sol aprovou. ZIP preservado.",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "scope": "Código e verificações locais macOS. Aceite completo em B12."
     },
     {
       "id": "A01",
@@ -24,7 +29,12 @@
         "docs/apple/registros/contrato.md"
       ],
       "card": "tarefas/A01.md",
-      "status": "pendente"
+      "status": "aprovada",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "attempt": 2,
+      "evidence": "registros/contrato.md. 13 fragmentos JSON validados. Sol aprovou após ajustes. Apoio Pi dd34619c-84b8-4ecf-b93c-100347ae9db1 e Claude c7659895-4cb0-409d-8594-6f06d6381c60.",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "scope": "Código e verificações locais macOS. Aceite completo em B12."
     },
     {
       "id": "A02",
@@ -40,7 +50,12 @@
         "apps/ios/Tests/SmokeTests.swift"
       ],
       "card": "tarefas/A02.md",
-      "status": "pendente"
+      "status": "aprovada",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "attempt": 2,
+      "evidence": "macOS arm64, SDK 26.5, swiftc -swift-version 6 Debug e Release. swift test --package-path apps/ios --disable-xctest -Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing passou 1/1 em Debug e -c release. Projeto e esquema Dinheiro validados com plutil e xmllint. xcodebuild -list e -showdestinations indisponíveis com CommandLineTools sem Xcode. Sem destinos Xcode comprovados. Sol aprovou o código da etapa macOS.",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "scope": "Código macOS. Homologação Xcode pendente."
     },
     {
       "id": "A03",
@@ -55,7 +70,13 @@
         "apps/ios/Tests/MoneyTests.swift"
       ],
       "card": "tarefas/A03.md",
-      "status": "pendente"
+      "status": "aprovada",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "attempt": 4,
+      "workerSession": "01a26a04-3b56-7489-8eaa-9778507a3d10",
+      "evidence": "Sol aprovou a preservação de centavos e o limite para números JSON. Debug e Release 34 testes pelo comando A02, app arm64 compilado.",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "scope": "Código e verificações locais macOS. Aceite completo em B12."
     },
     {
       "id": "A04",
@@ -70,7 +91,13 @@
         "apps/ios/Tests/CivilDateTests.swift"
       ],
       "card": "tarefas/A04.md",
-      "status": "pendente"
+      "status": "aprovada",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "attempt": 2,
+      "workerSession": "dd34619c-84b8-4ecf-b93c-100347ae9db1",
+      "evidence": "Swift 6 macOS, testes integrados Debug e Release com comando A02. Chave mensal, ano bissexto e data civil UTC verificados. Sol aprovou.",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "scope": "Código e verificações locais macOS. Aceite completo em B12."
     },
     {
       "id": "A05",
@@ -85,7 +112,13 @@
         "apps/ios/Tests/ServerAddressTests.swift"
       ],
       "card": "tarefas/A05.md",
-      "status": "pendente"
+      "status": "aprovada",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "attempt": 2,
+      "workerSession": "c7659895-4cb0-409d-8594-6f06d6381c60",
+      "evidence": "Swift 6 macOS, testes integrados Debug e Release com comando A02. URLs, IPv6, caminhos codificados e HTTP só loopback Debug. Sol aprovou.",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "scope": "Código e verificações locais macOS. Aceite completo em B12."
     },
     {
       "id": "A06",
@@ -101,7 +134,13 @@
         "apps/ios/Tests/APITests.swift"
       ],
       "card": "tarefas/A06.md",
-      "status": "pendente"
+      "status": "aprovada",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "attempt": 4,
+      "evidence": "42 testes em Debug e Release, Swift 6 arm64. Sol aprovou revalidação explícita no desbloqueio e compartilhamento de renovação.",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "scope": "Código e verificações locais macOS. Aceite completo em B12.",
+      "reopenedBecause": "A07 requer validar a renovação mesmo com Bearer válido. Reaberto para incluir revalidateSession()."
     },
     {
       "id": "A07",
@@ -116,7 +155,12 @@
         "apps/ios/AppleTests/SessionSecurityTests.swift"
       ],
       "card": "tarefas/A07.md",
-      "status": "pendente"
+      "status": "aprovada",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "attempt": 2,
+      "evidence": "Sol aprovou fallback efêmero. Sem Keychain ou restauração após reinício. 3 testes com autenticação e transporte sintéticos em SwiftPM isolado, Debug e Release, incluindo cookie revogado. Biometria física pendente.",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "scope": "Código e verificações locais macOS. Aceite completo em B12."
     },
     {
       "id": "A08",
@@ -130,7 +174,13 @@
         "apps/ios/Dinheiro/Views/MetricCard.swift"
       ],
       "card": "tarefas/A08.md",
-      "status": "pendente"
+      "status": "aprovada",
+      "workerSession": "01a26a04-ee75-7547-ae73-be87634e2f4b",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "attempt": 2,
+      "evidence": "Sol aprovou macOS. Renderização NSHostingView a 300 pt em claro e escuro, valor negativo ampliado e três estados. VoiceOver real pendente.",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "scope": "Código e verificações locais macOS. Aceite completo em B12."
     },
     {
       "id": "A09",
@@ -143,7 +193,13 @@
         "apps/ios/Dinheiro/Views/AppNavigation.swift"
       ],
       "card": "tarefas/A09.md",
-      "status": "pendente"
+      "status": "aprovada",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "attempt": 2,
+      "evidence": "Sol aprovou barra lateral, seleção, rótulos e atalhos em revisão de código. NSHostingView 820×540, quatro destinos e saída conferidos. Teclado e foco em janela real pendentes.",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "workerSession": "01a26a09-0e57-7178-836f-220b408d2cc7",
+      "scope": "Código e verificações locais macOS. Aceite completo em B12."
     },
     {
       "id": "A10",
@@ -157,7 +213,13 @@
         "apps/ios/Dinheiro/Views/LoginForm.swift"
       ],
       "card": "tarefas/A10.md",
-      "status": "pendente"
+      "status": "aprovada",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "attempt": 2,
+      "evidence": "Sol aprovou a correção de cancelamento. Login renderizado a 780×540 com NSHostingView, build Swift 6 Debug e Release. Entrada por teclado real pendente.",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "workerSession": "c7659895-4cb0-409d-8594-6f06d6381c60",
+      "scope": "Código e verificações locais macOS. Aceite completo em B12."
     },
     {
       "id": "A11",
@@ -175,7 +237,12 @@
         "apps/ios/Dinheiro.xcodeproj/**"
       ],
       "card": "tarefas/A11.md",
-      "status": "pendente"
+      "status": "aprovada",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "attempt": 2,
+      "evidence": "Sol aprovou após simular perda de atividade durante login e desbloqueio. macOS Swift 6, build Debug e Release, 42 testes + 3 isolados, typecheck AppleTests e simulação da raiz com troca de conta, saída e expiração. Sem execução Xcode.",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "scope": "Código e verificações locais macOS. Aceite completo em B12."
     },
     {
       "id": "B01",
@@ -190,7 +257,13 @@
         "apps/ios/Tests/DashboardTests.swift"
       ],
       "card": "tarefas/B01.md",
-      "status": "pendente"
+      "status": "aprovada",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "attempt": 2,
+      "evidence": "Sol aprovou datas do painel, meses, UUID por requisição e moeda das transferências. 88 testes integrados Debug e Release e builds macOS Swift 6.",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "workerSession": "01a26a11-32d8-7195-828f-3061df4a5dba",
+      "scope": "Código e verificações locais macOS. Aceite completo em B12."
     },
     {
       "id": "B02",
@@ -204,7 +277,13 @@
         "apps/ios/Dinheiro/Views/CashFlowChartView.swift"
       ],
       "card": "tarefas/B02.md",
-      "status": "pendente"
+      "status": "aprovada",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "attempt": 2,
+      "evidence": "Sol aprovou código macOS, 95 testes integrados Debug e Release pelo comando A02. Build arm64, typecheck com prévias e validação de campos inválidos, página atrasada, recuperação e avaliação parcial. VoiceOver real pendente.",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "workerSession": "01a26a15-1e2b-759b-bf28-141f5d1714da",
+      "scope": "Código e verificações locais macOS. Aceite completo em B12."
     },
     {
       "id": "B03",
@@ -218,7 +297,13 @@
         "apps/ios/Dinheiro/Views/OverviewScreen.swift"
       ],
       "card": "tarefas/B03.md",
-      "status": "pendente"
+      "status": "aprovada",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "attempt": 2,
+      "evidence": "Sol aprovou. Swift 6 arm64 Debug e Release. NSHostingView com falha parcial do gráfico, zero, custo sem moeda, subtotal com duas ausências e corte em São Paulo. 95 testes pelo comando A02.",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "workerSession": "01a26a17-a6bf-72be-8bf0-2eafe9973e70",
+      "scope": "Código e verificações locais macOS. Aceite completo em B12."
     },
     {
       "id": "B04",
@@ -232,7 +317,13 @@
         "apps/ios/Tests/AccountsTests.swift"
       ],
       "card": "tarefas/B04.md",
-      "status": "pendente"
+      "status": "aprovada",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "attempt": 1,
+      "evidence": "Sol aprovou. 74 testes integrados Debug e Release pelo comando A02, Swift 6 arm64.",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "workerSession": "01a26a10-8b46-7554-bc38-064b3cd8e0f7",
+      "scope": "Código e verificações locais macOS. Aceite completo em B12."
     },
     {
       "id": "B05",
@@ -246,7 +337,13 @@
         "apps/ios/Dinheiro/Views/AccountsScreen.swift"
       ],
       "card": "tarefas/B05.md",
-      "status": "pendente"
+      "status": "aprovada",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "attempt": 2,
+      "evidence": "Sol aprovou código macOS, 95 testes integrados Debug e Release pelo comando A02. Build arm64, typecheck com prévias e validação de campos inválidos, página atrasada, recuperação e avaliação parcial. VoiceOver real pendente.",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "workerSession": "01a26a13-5fc7-71f1-8e43-de59aacbe36d",
+      "scope": "Código e verificações locais macOS. Aceite completo em B12."
     },
     {
       "id": "B06",
@@ -261,7 +358,13 @@
         "apps/ios/Tests/StatementTests.swift"
       ],
       "card": "tarefas/B06.md",
-      "status": "pendente"
+      "status": "aprovada",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "attempt": 2,
+      "evidence": "Sol aprovou datas do painel, meses, UUID por requisição e moeda das transferências. 88 testes integrados Debug e Release e builds macOS Swift 6.",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "workerSession": "01a26a11-34a0-77f5-9d11-b2d54f6f7b33",
+      "scope": "Código e verificações locais macOS. Aceite completo em B12."
     },
     {
       "id": "B07",
@@ -275,7 +378,13 @@
         "apps/ios/Dinheiro/Views/StatementScreen.swift"
       ],
       "card": "tarefas/B07.md",
-      "status": "pendente"
+      "status": "aprovada",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "attempt": 2,
+      "evidence": "Sol aprovou código macOS, 95 testes integrados Debug e Release pelo comando A02. Build arm64, typecheck com prévias e validação de campos inválidos, página atrasada, recuperação e avaliação parcial. VoiceOver real pendente.",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "workerSession": "c7659895-4cb0-409d-8594-6f06d6381c60",
+      "scope": "Código e verificações locais macOS. Aceite completo em B12."
     },
     {
       "id": "B08",
@@ -289,7 +398,13 @@
         "apps/ios/Tests/PortfolioTests.swift"
       ],
       "card": "tarefas/B08.md",
-      "status": "pendente"
+      "status": "aprovada",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "attempt": 1,
+      "evidence": "Sol aprovou. 74 testes integrados Debug e Release pelo comando A02, Swift 6 arm64.",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "workerSession": "01a26a10-8d1a-724b-abda-02612a7cd091",
+      "scope": "Código e verificações locais macOS. Aceite completo em B12."
     },
     {
       "id": "B09",
@@ -304,7 +419,13 @@
         "apps/ios/Tests/ReviewTests.swift"
       ],
       "card": "tarefas/B09.md",
-      "status": "pendente"
+      "status": "aprovada",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "attempt": 2,
+      "evidence": "Sol aprovou código macOS, 95 testes integrados Debug e Release pelo comando A02. Build arm64, typecheck com prévias e validação de campos inválidos, página atrasada, recuperação e avaliação parcial. VoiceOver real pendente.",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "workerSession": "c7659895-4cb0-409d-8594-6f06d6381c60",
+      "scope": "Código e verificações locais macOS. Aceite completo em B12."
     },
     {
       "id": "B10",
@@ -319,7 +440,13 @@
         "apps/ios/Dinheiro/Views/PortfolioScreen.swift"
       ],
       "card": "tarefas/B10.md",
-      "status": "pendente"
+      "status": "aprovada",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "attempt": 2,
+      "evidence": "Sol aprovou. Swift 6 arm64 Debug e Release. NSHostingView com falha parcial do gráfico, zero, custo sem moeda, subtotal com duas ausências e corte em São Paulo. 95 testes pelo comando A02.",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "workerSession": "c7659895-4cb0-409d-8594-6f06d6381c60",
+      "scope": "Código e verificações locais macOS. Aceite completo em B12."
     },
     {
       "id": "B11",
@@ -340,7 +467,12 @@
         "apps/ios/Dinheiro.xcodeproj/**"
       ],
       "card": "tarefas/B11.md",
-      "status": "pendente"
+      "status": "aprovada",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "attempt": 2,
+      "evidence": "Sol aprovou a correção da resposta tardia no bloqueio e saída. 95 testes do núcleo e 4 testes isolados de segurança passaram em Debug e Release. Seis consultas sintéticas, ida e volta de página e falhas isoladas verificadas.",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "scope": "Código e verificações locais macOS. Aceite completo em B12."
     },
     {
       "id": "B12",
@@ -353,7 +485,12 @@
         "docs/apple/registros/aceite-consulta.md"
       ],
       "card": "tarefas/B12.md",
-      "status": "pendente"
+      "status": "bloqueada",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "attempt": 1,
+      "evidence": "Ver registros/aceite-consulta.md. Faltam Xcode, destinos Apple, homologação de sessão e matriz completa.",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "scope": "Código e verificações locais macOS. Aceite completo em B12."
     },
     {
       "id": "C01",
@@ -702,6 +839,46 @@
       ],
       "card": "tarefas/G04.md",
       "status": "pendente"
+    }
+  ],
+  "preparation": [
+    {
+      "id": "PRE-A03",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "allowed": [
+        "apps/ios/Dinheiro/Core/Models.swift",
+        "apps/ios/Dinheiro/Core/Money.swift"
+      ],
+      "goal": "Extrair Money sem alterar comportamento. Uma definição no módulo e build Swift 6.",
+      "status": "aprovada",
+      "evidence": "Sol confirmou uma única definição sem mudança funcional. swiftc Swift 6 macOS arm64 passou."
+    },
+    {
+      "id": "PRE-B11",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "goal": "Retirar gráfico legado, migrar smoke para AccountsDTO e exigir moeda explícita após remover as telas antigas. Consolidar Envelope no núcleo.",
+      "allowed": [
+        "apps/ios/Dinheiro/Views/CashFlowChartView.swift",
+        "apps/ios/Dinheiro/Core/API.swift",
+        "apps/ios/Dinheiro/Core/Money.swift",
+        "apps/ios/Tests/SmokeTests.swift",
+        "apps/ios/Tests/MoneyTests.swift",
+        "apps/ios/Tests/PortfolioTests.swift",
+        "apps/ios/Tests/DashboardTests.swift"
+      ],
+      "status": "aprovada",
+      "evidence": "Sol aprovou remoção do legado, moeda explícita e typecheck Swift 6 macOS."
+    },
+    {
+      "id": "PRE-B11-2",
+      "status": "aprovada",
+      "baseSHA": "49b116e7e6c091e7490be81611fe156655e074c8",
+      "allowed": [
+        "apps/ios/Dinheiro/SessionStore.swift",
+        "apps/ios/AppleTests/SessionSecurityTests.swift"
+      ],
+      "goal": "Invalidar acesso sincronamente no bloqueio e saída. Cobrir a corrida de B11.",
+      "evidence": "Sol reproduziu bloqueio e saída sem entrega de resposta tardia. Teste de regressão em AppleTests."
     }
   ]
 }
