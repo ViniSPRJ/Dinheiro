@@ -735,7 +735,7 @@
     },
     {
       "id": "F01",
-      "title": "Definir fronteira da IA local",
+      "title": "Definir as regras do copiloto híbrido",
       "owner": "Codex",
       "needs": [
         "B12"
@@ -775,7 +775,7 @@
     },
     {
       "id": "F04",
-      "title": "Homologar piloto local",
+      "title": "Planejar ensaio do copiloto híbrido",
       "owner": "Codex",
       "needs": [
         "F03"

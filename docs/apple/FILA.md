@@ -45,10 +45,10 @@ Todos os cartões começam pendentes. [PRD](PRD.md) · [Supervisão](SUPERVISOR.
 | [E03](tarefas/E03.md) | Resumo tributário | Modelo local | B12 |
 | [E04](tarefas/E04.md) | Detalhes de investimentos | Modelo local | E01, E02, E03 |
 | [E05](tarefas/E05.md) | Integrar painéis adicionais | Codex | E04, D07 |
-| [F01](tarefas/F01.md) | Definir fronteira da IA local | Codex | B12 |
+| [F01](tarefas/F01.md) | Definir as regras do copiloto híbrido | Codex | B12 |
 | [F02](tarefas/F02.md) | Filtrar contexto do copiloto | Modelo local | F01 |
 | [F03](tarefas/F03.md) | Prévia de explicação financeira | Modelo local | F02 |
-| [F04](tarefas/F04.md) | Homologar piloto local | Codex | F03 |
+| [F04](tarefas/F04.md) | Planejar ensaio do copiloto híbrido | Codex | F03 |
 | [G01](tarefas/G01.md) | Atalhos no Mac | Modelo local | B12 |
 | [G02](tarefas/G02.md) | Política de privacidade de widget | Modelo local | B12 |
 | [G03](tarefas/G03.md) | Planejar extensões Apple | Codex | G01, G02 |
