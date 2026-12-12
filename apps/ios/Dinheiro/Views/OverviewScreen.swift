@@ -5,12 +5,10 @@ import SwiftUI
 ///
 /// Cada parte (cartões e gráfico) carrega de forma independente: a falha do
 /// gráfico preserva os cartões, e cada parte tem seu próprio "Tentar novamente".
-/// Os agregados vêm sem moeda do servidor (`currency == nil`): nesse caso o
-/// total fica oculto com mensagem explicativa, sem expor somas.
 struct OverviewScreen: View {
-    let dashboard: @Sendable () async throws -> DashboardDTO
-    let flow: @Sendable () async throws -> CashFlowDTO
-    let currency: String?
+    let dashboard: @Sendable () async throws -> CurrencyDashboard
+    let flow: @Sendable () async throws -> CurrencyFlow
+    @Environment(\.displayFX) private var fx
 
     // Uma tentativa por ciclo para cada parte; .task(id:) reinicia no retry.
     @State private var cardsAttempt = 0
@@ -20,25 +18,17 @@ struct OverviewScreen: View {
 
     private enum CardsPhase {
         case loading
-        case loaded(DashboardDTO)
+        case loaded(CurrencyDashboard)
         case empty
         case failure(String)
     }
 
     private enum ChartPhase {
         case loading
-        case loaded(CashFlowDTO)
+        case loaded(CurrencyFlow)
         case empty
         case failure(String)
     }
-
-    private static let periodFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "pt_BR")
-        formatter.timeZone = TimeZone(identifier: "America/Sao_Paulo")
-        formatter.dateFormat = "dd/MM/yyyy"
-        return formatter
-    }()
 
     var body: some View {
         ScrollView {
@@ -82,7 +72,7 @@ struct OverviewScreen: View {
             try Task.checkCancellation()
             let dto = try await flow()
             try Task.checkCancellation()
-            chartPhase = dto.cashFlow.isEmpty ? .empty : .loaded(dto)
+            chartPhase = dto.months.isEmpty ? .empty : .loaded(dto)
         } catch is CancellationError {
         } catch {
             guard !Task.isCancelled else { return }
@@ -120,45 +110,30 @@ struct OverviewScreen: View {
             LoadStateView(state: .failure(message, { cardsAttempt += 1 }))
                 .frame(minHeight: 120)
         case .loaded(let dto):
+            let income = dto.income?.value(in: fx)
+            let expenses = dto.expenses?.value(in: fx)
+            let balance = income.flatMap { i in expenses.map { i - $0 } }
+            let wealth = dto.netWorth?.value(in: fx)
             VStack(alignment: .leading, spacing: 12) {
-                Text("Período: \(Self.rangeText(dto.period))")
-                    .font(.caption)
-                    .foregroundColor(.muted)
-                if let code = currency, code.wholeMatch(of: /[A-Z]{3}/) != nil {
-                    summaryCards(dto.summary, code: code)
-                } else {
-                    Label {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Total indisponível").font(.footnote).fontWeight(.semibold)
-                            Text("O servidor não informa a moeda do resumo. Consulte os saldos separados por moeda em Contas.")
-                                .font(.caption)
-                                .foregroundColor(.muted)
-                        }
-                    } icon: {
-                        Image(systemName: "questionmark.circle")
-                    }
-                    .foregroundColor(.warning)
-                    .accessibilityElement(children: .combine)
+                if let date = CivilDate.display(dto.today) {
+                    Text("Mês até \(date)").font(.caption).foregroundStyle(Color.muted)
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 215), spacing: 12)], spacing: 12) {
+                    metric("Patrimônio", wealth)
+                    metric("Saldo do mês", balance)
+                    metric("Receitas", income)
+                    metric("Despesas", expenses)
+                }
+                if balance == nil || wealth == nil {
+                    Text("Alguns totais dependem de moeda de origem e cotação disponíveis.")
+                        .font(.footnote).foregroundStyle(Color.muted)
                 }
             }
         }
     }
 
-    private static func rangeText(_ period: DashboardDTO.Period) -> String {
-        guard let start = try? Date.ISO8601FormatStyle(includingFractionalSeconds: period.start.contains(".")).parse(period.start),
-              let end = try? Date.ISO8601FormatStyle(includingFractionalSeconds: period.end.contains(".")).parse(period.end) else {
-            return "\(String(period.start.prefix(10))) a \(String(period.end.prefix(10)))"
-        }
-        return "\(periodFormatter.string(from: start)) a \(periodFormatter.string(from: end))"
-    }
-
-    private func summaryCards(_ summary: DashboardDTO.Summary, code: String) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 215), spacing: 12)], spacing: 12) {
-            MetricCard(title: "Patrimônio", value: summary.netWorth.formatted(code))
-            MetricCard(title: "Saldo do mês", value: summary.balance.formatted(code))
-            MetricCard(title: "Receitas", value: summary.income.formatted(code))
-            MetricCard(title: "Despesas", value: summary.expenses.formatted(code))
-        }
+    private func metric(_ title: String, _ amount: Decimal?) -> some View {
+        MetricCard(title: title, value: amount.map { Money($0).formatted(fx.code) } ?? "Indisponível")
     }
 
     // MARK: - Gráfico
@@ -176,7 +151,12 @@ struct OverviewScreen: View {
             LoadStateView(state: .failure(message, { chartAttempt += 1 }))
                 .frame(minHeight: 160)
         case .loaded(let dto):
-            MonthlyCashFlowChart(points: dto.cashFlow, currency: currency)
+            if let points = dto.points(in: fx) {
+                MonthlyCashFlowChart(points: points, currency: fx.code)
+            } else {
+                Text("Fluxo indisponível. Confira a moeda de origem dos lançamentos e a cotação.")
+                    .foregroundStyle(Color.muted)
+            }
         }
     }
 }
@@ -184,31 +164,31 @@ struct OverviewScreen: View {
 #if DEBUG
 private actor ChartRetry {
     var first = true
-    func fetch(_ data: String) throws -> CashFlowDTO {
+    func fetch(_ data: String) throws -> CurrencyFlow {
         if first {
             first = false
             throw APIError.unavailable
         }
-        return try JSONDecoder().decode(CashFlowDTO.self, from: Data(data.utf8))
+        return try JSONDecoder().decode(CurrencyFlow.self, from: Data(data.utf8))
     }
 }
 
 struct OverviewScreen_Previews: PreviewProvider {
     // Cargas sintéticas sem rede.
-    private static func decodeDashboard(_ json: String) -> @Sendable () async throws -> DashboardDTO {
+    private static func decodeDashboard(_ json: String) -> @Sendable () async throws -> CurrencyDashboard {
         let data = Data(json.utf8)
         return {
-            guard let dto = try? JSONDecoder().decode(DashboardDTO.self, from: data) else {
+            guard let dto = try? JSONDecoder().decode(CurrencyDashboard.self, from: data) else {
                 throw APIError.invalidResponse
             }
             return dto
         }
     }
 
-    private static func decodeFlow(_ json: String) -> @Sendable () async throws -> CashFlowDTO {
+    private static func decodeFlow(_ json: String) -> @Sendable () async throws -> CurrencyFlow {
         let data = Data(json.utf8)
         return {
-            guard let dto = try? JSONDecoder().decode(CashFlowDTO.self, from: data) else {
+            guard let dto = try? JSONDecoder().decode(CurrencyFlow.self, from: data) else {
                 throw APIError.invalidResponse
             }
             return dto
@@ -216,65 +196,26 @@ struct OverviewScreen_Previews: PreviewProvider {
     }
 
     private static let dashboardJSON = """
-    {"summary":{"netWorth":12500,"balance":430,"expenses":180,"income":950},
-     "period":{"start":"2026-01-01T00:00:00.000Z","end":"2026-01-31T23:59:59.000Z"}}
+    {"today":"2026-01-31","netWorth":{"BRL":"12500","USD":"20"},
+     "expenses":{"BRL":"180","USD":"0"},"income":{"BRL":"950","USD":"0"}}
     """
-
     private static let flowJSON = """
-    {"cashFlow":[{"month":"2025-11","income":900,"expenses":300},
-                 {"month":"2025-12","income":1000,"expenses":320},
-                 {"month":"2026-01","income":950,"expenses":180}]}
+    {"months":[{"month":"2026-01","income":{"BRL":"950","USD":"0"},"expenses":{"BRL":"180","USD":"0"}}]}
     """
 
     static var previews: some View {
         let retry = ChartRetry()
-        let sample = flowJSON
         Group {
-            // Sucesso com moeda verificada: cartões completos (inclui patrimônio).
-            OverviewScreen(dashboard: decodeDashboard(dashboardJSON),
-                           flow: decodeFlow(flowJSON), currency: "BRL")
-                .previewDisplayName("Completo — moeda BRL")
-
-            // Moeda agregada ambígua: valores ocultos com motivo.
-            OverviewScreen(dashboard: decodeDashboard(dashboardJSON),
-                           flow: decodeFlow(flowJSON), currency: nil)
-                .previewDisplayName("Moeda não informada — total oculto")
-
-            // Zero difere de indisponível: saldo zerado aparece como número.
-            OverviewScreen(
-                dashboard: decodeDashboard(
-                    """
-                    {"summary":{"netWorth":0,"balance":0,"expenses":0,"income":0},
-                     "period":{"start":"2026-02-01T00:00:00.000Z","end":"2026-02-28T23:59:59.000Z"}}
-                    """
-                ),
-                flow: decodeFlow(
-                    """
-                    {"cashFlow":[{"month":"2026-02","income":0,"expenses":0}]}
-                    """
-                ),
-                currency: "BRL"
-            )
-            .previewDisplayName("Valores zero")
-
-            // Falha parcial: gráfico falha, cartões preservados.
-            OverviewScreen(
-                dashboard: decodeDashboard(dashboardJSON),
-                flow: { throw APIError.unavailable },
-                currency: "BRL"
-            )
-            .previewDisplayName("Falha do gráfico — cartões preservados")
-
-            // Falha dos cartões: gráfico independente segue carregado.
-            OverviewScreen(
-                dashboard: { throw APIError.invalidResponse },
-                flow: decodeFlow(flowJSON),
-                currency: "BRL"
-            )
-            .previewDisplayName("Falha dos cartões — gráfico preservado")
-
-            OverviewScreen(dashboard: decodeDashboard(dashboardJSON),
-                           flow: { try await retry.fetch(sample) }, currency: "BRL")
+            OverviewScreen(dashboard: decodeDashboard(dashboardJSON), flow: decodeFlow(flowJSON))
+                .environment(\.displayFX, DisplayFX(code: "USD", rate: 5))
+                .previewDisplayName("Convertido em USD")
+            OverviewScreen(dashboard: decodeDashboard(dashboardJSON), flow: decodeFlow(flowJSON))
+                .previewDisplayName("Sem câmbio")
+            OverviewScreen(dashboard: decodeDashboard(dashboardJSON), flow: { throw APIError.unavailable })
+                .previewDisplayName("Falha do gráfico")
+            OverviewScreen(dashboard: { throw APIError.invalidResponse }, flow: decodeFlow(flowJSON))
+                .previewDisplayName("Falha dos cartões")
+            OverviewScreen(dashboard: decodeDashboard(dashboardJSON), flow: { try await retry.fetch(flowJSON) })
                 .previewDisplayName("Recuperação após tentativa")
         }
         .background(Color.bg)

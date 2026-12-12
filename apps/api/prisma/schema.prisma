@@ -281,6 +281,7 @@ model Investment {
   quantity      Decimal? @db.Decimal(20, 8) // Quantity of shares/coins
   averagePrice  Decimal  @db.Decimal(15, 2) // Average purchase price
   totalInvested Decimal  @db.Decimal(15, 2) // Total invested value
+  acquisitionCurrency String? // Explicit cost currency. Never infer from a linked account.
 
   // Account/Broker
   accountId   String?

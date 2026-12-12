@@ -4,6 +4,8 @@ import Foundation
 struct Money: Decodable, Sendable {
     let value: Decimal
 
+    init(_ value: Decimal) { self.value = value }
+
     init(from decoder: Decoder) throws {
         let field = try decoder.singleValueContainer()
         if let string = try? field.decode(String.self) {

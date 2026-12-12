@@ -7,6 +7,7 @@ struct PortfolioScreen: View {
     typealias LoadPortfolio = @Sendable () async throws -> PortfolioDTO
     typealias LoadReview = @Sendable () async throws -> ReviewDTO
 
+    @Environment(\.displayFX) private var fx
     let load: LoadPortfolio
     let review: LoadReview
 
@@ -61,8 +62,13 @@ struct PortfolioScreen: View {
             Text("Custo de aquisição informado por posição.")
                 .font(.footnote)
                 .foregroundStyle(Color.muted)
-            Text(data.investments.isEmpty ? "Nenhuma posição registrada." : "Total indisponível. O servidor não identifica a moeda de aquisição.")
-                .font(.title3.weight(.semibold))
+            if data.investments.isEmpty {
+                Text("Nenhuma posição registrada.")
+            } else if let total = data.cost(in: fx) {
+                Text(Money(total).formatted(fx.code)).font(.title2.bold()).monospacedDigit()
+            } else {
+                Text("Total indisponível. Falta moeda de aquisição ou cotação.")
+            }
             ForEach(data.investments) { position in
                 positionRow(position)
             }
@@ -82,8 +88,14 @@ struct PortfolioScreen: View {
                 }
             }
             Spacer(minLength: 8)
-            Text(position.totalInvested.value.formatted(.number.locale(Locale(identifier: "pt_BR")).precision(.fractionLength(2))) + " · Moeda não informada")
-                .font(.body.monospacedDigit())
+            Group {
+                if let code = position.acquisitionCurrency, ["BRL", "USD"].contains(code) {
+                    Text(fx.formatted(position.totalInvested.value, from: code))
+                } else {
+                    Text(position.totalInvested.value.formatted(.number.locale(Locale(identifier: "pt_BR")).precision(.fractionLength(2))) + " · Moeda não informada")
+                }
+            }
+            .font(.body.monospacedDigit())
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
@@ -144,10 +156,10 @@ struct PortfolioScreen: View {
             note("Revisão indisponível no momento.")
         case .complete(let asOf, let currency, let total):
             note(cutoffText(asOf))
-            Text("Total analisado: \(total.formatted(currency))")
+            Text("Total analisado: \(fx.formatted(total.value, from: currency))")
         case .incomplete(let asOf, let currency, let subtotal, let missing):
             note(cutoffText(asOf))
-            Text("Revisão incompleta: subtotal conhecido de \(subtotal.formatted(currency)). \(missingText(missing)) sem marcação válida. Este valor não é o total.")
+            Text("Revisão incompleta: subtotal conhecido de \(fx.formatted(subtotal.value, from: currency)). \(missingText(missing)) sem marcação válida. Este valor não é o total.")
         }
     }
 

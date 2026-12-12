@@ -118,6 +118,8 @@ struct StatementScreen: View {
 
 /// Linha do extrato. Tipo e situação são texto, nunca só cor.
 private struct StatementRow: View {
+    @Environment(\.displayFX) private var fx
+
     let entry: StatementDTO.Entry
     let currencies: [String: String]
 
@@ -128,8 +130,15 @@ private struct StatementRow: View {
                     .font(.body.weight(.semibold))
                     .lineLimit(2)
                 Spacer(minLength: 8)
-                Text(amountText)
-                    .font(.body.monospacedDigit())
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(amountText)
+                        .font(.body.monospacedDigit())
+                    if let originalText {
+                        Text(originalText)
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(Color.muted)
+                    }
+                }
             }
             Text(detailText)
                 .font(.footnote)
@@ -139,14 +148,25 @@ private struct StatementRow: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// Moeda comprovada: valor na moeda selecionada quando há câmbio, senão na original.
+    /// Moeda desconhecida mantém o texto sem conversão.
     private var amountText: String {
         if let code = entry.currency(in: currencies) {
-            return entry.amount.formatted(code)
+            return fx.formatted(entry.amount.value, from: code)
         }
         let number = entry.amount.value.formatted(
             .number.locale(Locale(identifier: "pt_BR")).precision(.fractionLength(2))
         )
         return "\(number) · Moeda não informada"
+    }
+
+    /// Valor original, mostrado só quando o valor principal foi convertido para outra moeda.
+    private var originalText: String? {
+        guard let code = entry.currency(in: currencies), code != fx.code,
+              fx.convert(entry.amount.value, from: code) != nil else {
+            return nil
+        }
+        return entry.amount.formatted(code)
     }
 
     private var detailText: String {

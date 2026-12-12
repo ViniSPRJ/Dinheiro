@@ -1,9 +1,12 @@
 import SwiftUI
 
-/// Lista de contas: leitura via closure injetada, agrupamento por moeda,
-/// saldos ativos somente. Sem edição; atualizar recarrega a leitura.
+/// Lista de contas: leitura via closure injetada, saldos ativos somente. Sem edição; atualizar recarrega a leitura.
+/// Com câmbio para todas as contas ativas, mostra um único total consolidado na moeda selecionada e converte cada linha,
+/// mantendo o valor original como secundário. Sem câmbio, mantém agrupamento e totais na moeda original.
 struct AccountsScreen: View {
     let load: @Sendable () async throws -> AccountsDTO
+
+    @Environment(\.displayFX) private var fx
 
     // Uma tentativa por ciclo de carga; .task(id:) reinicia em "Atualizar".
     @State private var attempt = 0
@@ -76,33 +79,89 @@ struct AccountsScreen: View {
     // MARK: - Lista
 
     private func list(_ dto: AccountsDTO) -> some View {
-        let inactive = dto.accounts.filter { !$0.isActive || $0.isArchived }
-        let groups = Dictionary(grouping: dto.accounts.filter { $0.isActive && !$0.isArchived }) {
-            $0.currency.wholeMatch(of: /[A-Z]{3}/) == nil ? "" : $0.currency
+        let active = dto.accounts.filter(isActiveAccount)
+        let inactive = dto.accounts.filter { !isActiveAccount($0) }
+        let consolidated = consolidatedTotal(of: active)
+        let groups = Dictionary(grouping: active) {
+            isCurrencyCode($0.currency) ? $0.currency : ""
         }
-        let totals = dto.activeBalances
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 16) {
-                ForEach(groups.keys.sorted(), id: \.self) { code in
-                    if !code.isEmpty, let total = totals[code] {
-                        MetricCard(title: "Saldo ativo · " + code,
-                                   value: total.formatted(.currency(code: code).locale(Locale(identifier: "pt_BR"))))
-                    } else {
-                        Text("Moeda não informada").font(.headline)
+                if let consolidated {
+                    // Um único total, na moeda selecionada. Sem totais por moeda para não duplicar.
+                    MetricCard(title: "Saldo ativo consolidado · " + fx.code,
+                               value: consolidated.formatted(.currency(code: fx.code).locale(Locale(identifier: "pt_BR"))))
+                    ForEach(active) { account in
+                        AccountRow(account: account, consolidated: true)
                     }
-                    ForEach(groups[code] ?? []) { account in row(account) }
+                } else {
+                    if !active.isEmpty {
+                        Text("Sem câmbio para todas as contas ativas: totais na moeda original.")
+                            .font(.footnote)
+                            .foregroundStyle(Color.muted)
+                    }
+                    ForEach(groups.keys.sorted(), id: \.self) { code in
+                        if !code.isEmpty, let total = dto.activeBalances[code] {
+                            MetricCard(title: "Saldo ativo · " + code,
+                                       value: total.formatted(.currency(code: code).locale(Locale(identifier: "pt_BR"))))
+                        } else {
+                            Text("Moeda não informada").font(.headline)
+                        }
+                        ForEach(groups[code] ?? []) { account in
+                            AccountRow(account: account, consolidated: false)
+                        }
+                    }
                 }
                 if !inactive.isEmpty {
                     Divider()
                     Text("Contas inativas e arquivadas").font(.headline)
-                    ForEach(inactive) { account in row(account) }
+                    ForEach(inactive) { account in
+                        AccountRow(account: account, consolidated: consolidated != nil)
+                    }
                 }
             }
             .padding(24)
         }
     }
 
-    private func row(_ account: AccountsDTO.Account) -> some View {
+    /// Soma dos saldos ativos na moeda selecionada. Nil se não houver conta ativa
+    /// ou se alguma conta não tiver moeda válida ou câmbio: nesse caso não há total consolidado.
+    private func consolidatedTotal(of active: [AccountsDTO.Account]) -> Decimal? {
+        guard !active.isEmpty else { return nil }
+        var total: Decimal = 0
+        for account in active {
+            guard let value = amountIn(account.currency, amount: account.currentBalance.value, fx: fx) else {
+                return nil
+            }
+            total += value
+        }
+        return total
+    }
+}
+
+private func isActiveAccount(_ account: AccountsDTO.Account) -> Bool {
+    account.isActive && !account.isArchived
+}
+
+private func isCurrencyCode(_ code: String) -> Bool {
+    code.wholeMatch(of: /[A-Z]{3}/) != nil
+}
+
+/// Valor na moeda selecionada. Nil se a moeda não for válida ou não houver câmbio.
+private func amountIn(_ code: String, amount: Decimal, fx: DisplayFX) -> Decimal? {
+    guard isCurrencyCode(code) else { return nil }
+    if code == fx.code { return amount }
+    return fx.convert(amount, from: code)
+}
+
+/// Linha de conta. Com `consolidated`, mostra o valor na moeda selecionada e, se convertido, o original abaixo.
+private struct AccountRow: View {
+    @Environment(\.displayFX) private var fx
+
+    let account: AccountsDTO.Account
+    let consolidated: Bool
+
+    var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(account.name).fixedSize(horizontal: false, vertical: true)
@@ -111,15 +170,41 @@ struct AccountsScreen: View {
                 }
             }
             Spacer(minLength: 0)
-            if account.currency.wholeMatch(of: /[A-Z]{3}/) != nil {
-                Text(account.currentBalance.formatted(account.currency))
-                    .monospacedDigit().layoutPriority(1)
-                    .foregroundStyle(account.currentBalance.value < 0 ? Color.danger : Color.text)
-            } else {
-                Text("Moeda não informada")
-            }
+            balance
         }
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var balance: some View {
+        if isCurrencyCode(account.currency) {
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(primaryText)
+                    .monospacedDigit().layoutPriority(1)
+                    .foregroundStyle(account.currentBalance.value < 0 ? Color.danger : Color.text)
+                if let original = originalText {
+                    Text(original)
+                        .font(.caption).monospacedDigit()
+                        .foregroundStyle(Color.muted)
+                }
+            }
+        } else {
+            Text("Moeda não informada")
+        }
+    }
+
+    private var primaryText: String {
+        guard consolidated else { return account.currentBalance.formatted(account.currency) }
+        // Sem câmbio, o próprio DisplayFX devolve o valor na moeda original.
+        return fx.formatted(account.currentBalance.value, from: account.currency)
+    }
+
+    /// Valor original, mostrado só quando a linha foi convertida para outra moeda.
+    private var originalText: String? {
+        guard consolidated, account.currency != fx.code,
+              amountIn(account.currency, amount: account.currentBalance.value, fx: fx) != nil else {
+            return nil
+        }
+        return account.currentBalance.formatted(account.currency)
     }
 }
 

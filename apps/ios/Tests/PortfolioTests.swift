@@ -15,27 +15,26 @@ import Testing
     #expect(position.ticker == nil)
     #expect(position.accountId == "c1")
     #expect(position.totalInvested.value == Decimal(1350) / 100)
-    #expect(dto.totalInvested.value == Decimal(1350) / 100)
+    #expect(dto.cost(in: DisplayFX(code: "BRL", rate: 5)) == nil)
     // Valor aplicado formatado como dinheiro em pt-BR, não rotulado como cotação.
     #expect(position.totalInvested.formatted("BRL") == "R$\u{a0}13,50")
 }
 
 @Test func decodesTextualDecimalWithHighPrecision() throws {
-    let payload = #"{"investments":[],"totalInvested":"12345678901234567890.12"}"#
+    let payload = #"{"investments":[{"id":"a","name":"A","totalInvested":"12345678901234567890.12","acquisitionCurrency":"BRL"}],"totalInvested":80000000000000}"#
     let dto = try JSONDecoder().decode(PortfolioDTO.self, from: Data(payload.utf8))
-    #expect(dto.investments.isEmpty)
-    #expect(dto.totalInvested.value == Decimal(string: "12345678901234567890.12", locale: Locale(identifier: "en_US_POSIX")))
+    #expect(dto.cost(in: DisplayFX(code: "BRL", rate: nil)) == Decimal(string: "12345678901234567890.12", locale: Locale(identifier: "en_US_POSIX")))
 }
 
 @Test func decodesEmptyInvestmentsList() throws {
     let payload = #"{"investments":[],"totalInvested":"0"}"#
     let dto = try JSONDecoder().decode(PortfolioDTO.self, from: Data(payload.utf8))
     #expect(dto.investments.isEmpty)
-    #expect(dto.totalInvested.value == 0)
+    #expect(dto.cost(in: DisplayFX(code: "USD", rate: nil)) == 0)
 }
 
-@Test func missingTotalInvestedFailsDecoding() {
-    let payload = #"{"investments":[{"id":"a","name":"Ativo","ticker":null,"totalInvested":"13.50"}]}"#
+@Test func missingPositionCostFailsDecoding() {
+    let payload = #"{"investments":[{"id":"a","name":"Ativo","ticker":null}]}"#
     #expect(throws: (any Error).self) {
         try JSONDecoder().decode(PortfolioDTO.self, from: Data(payload.utf8))
     }

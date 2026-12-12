@@ -25,8 +25,9 @@ struct FinanceRepository: Sendable {
         return result
     }
 
-    func dashboard() async throws -> DashboardDTO { try await read("analytics/dashboard") }
-    func cashFlow() async throws -> CashFlowDTO { try await read("analytics/cash-flow") }
+    func quote() async throws -> PTAX { try await read("analytics/ptax") }
+    func dashboard() async throws -> CurrencyDashboard { try await read("analytics/currency-dashboard") }
+    func cashFlow() async throws -> CurrencyFlow { try await read("analytics/currency-flow") }
     func accounts() async throws -> AccountsDTO { try await read("accounts") }
     func portfolio() async throws -> PortfolioDTO { try await read("investments") }
     func dailyReview() async throws -> ReviewDTO { try await read("advisor/daily-review") }

@@ -2,6 +2,17 @@
 
 **Bloqueada para homologação.** A00–B11 cobrem a implementação local para macOS. A base é `49b116e7e6c091e7490be81611fe156655e074c8` em `feat/apple-native`, com alterações ainda sem commit no primeiro ensaio. O executável Release daquele ensaio tem SHA-256 `d5a1709b370c8880aa0789cd4338ad8666e9faf48be1e43323017068dd8326fe`. Repetir as verificações para qualquer nova revisão.
 
+## Atualização de 12/12 — moeda de exibição e M1
+
+A partir de `c7ec8ec`, foram resolvidas localmente as limitações anteriores de moeda do painel e do gráfico para registros com origem conhecida. O [contrato atualizado](contrato.md) descreve os requisitos de implantação e os limites da conversão.
+
+- Na API local e com dados sintéticos, usei a PTAX de venda de 11/12/2026 recebida do BCB, 5,7407 reais por dólar. R$ 100 e US$ 20 resultaram em R$ 214,81 ou US$ 37,42 em Visão geral e Contas. O saldo mensal passou de R$ 117,41 a US$ 20,45. O gráfico acompanhou a seleção.
+- Em Lançamentos, uma receita de US$ 10 apareceu como R$ 57,41, com o valor original preservado. A página 2 permaneceu selecionada ao trocar de moeda, com a data 29/02/2024 intacta. A preferência USD persistiu ao sair e entrar.
+- Na carteira, o custo de R$ 120 e US$ 20 apareceu como R$ 234,81 ou US$ 40,90. Com M1 ativo e uma avaliação sintética processada pelo backend, o subtotal de R$ 120 foi convertido para US$ 20,90 e permaneceu parcial, com duas posições sem marcação. O relatório registrou `usedModel=false`.
+- Após o ensaio de interface, o cliente deixou de decodificar o agregado legado da carteira e a API passou a impedir alteração de moeda de contas com histórico. A regressão desses dois casos foi verificada por testes automatizados.
+- Xcode 27.2 em My Mac arm64, Debug e Release compilados, 114 testes em Debug. SwiftPM passou em 110 testes por configuração. PostgreSQL 17 descartável com todas as migrações, TypeScript sem erros e 53 testes da API aprovados. Para reproduzir estes últimos, usar banco vazio e exclusivo, com as duas variáveis de teste `DINHEIRO_M1_DISPOSABLE_DB=true` e `DINHEIRO_FX_DISPOSABLE_DB=true`, e rodar `vitest run --no-file-parallelism`.
+- Permanecem pendentes homologação HTTPS com cookie Secure, biometria, VoiceOver, medições e destinos móveis. A produção permanece inalterada.
+
 ## Validação pelo Xcode no Mac
 
 Em 12/12/2026, no commit `858d465204859724e1354e6309fe10a90baab9e7`, o Xcode 27.2 (27B52) com SDK macOS 27.2 reconheceu o esquema Dinheiro e os alvos Dinheiro e DinheiroTests. No destino My Mac arm64, os builds Debug e Release passaram. O relatório xcresult do teste em Debug confirmou **99 aprovados, zero falhas e zero ignorados**. Separadamente, os 95 testes do núcleo passaram em Debug e Release pelo SwiftPM sem configurar o plugin manualmente.

@@ -30,13 +30,14 @@ struct ContentView: View {
                 case .signedIn:
                     if let repository = FinanceRepository(session: session) {
                         AppNavigation(onLogout: session.signOut) { section in
-                            FinanceViews(section: section, repository: repository)
-                                .id(section)
-                                .toolbar {
-                                    Button(action: session.lock) {
-                                        Label("Bloquear", systemImage: "lock")
-                                    }
+                            CurrencyDisplay(repository: repository) {
+                                FinanceViews(section: section, repository: repository).id(section)
+                            }
+                            .toolbar {
+                                Button(action: session.lock) {
+                                    Label("Bloquear", systemImage: "lock")
                                 }
+                            }
                         }
                         .id(session.identity)
                         .privacySensitive()

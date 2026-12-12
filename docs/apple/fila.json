@@ -486,9 +486,9 @@
       ],
       "card": "tarefas/B12.md",
       "status": "bloqueada",
-      "baseSHA": "519a1b98926cfbede6a7a14a50e235049b730db6",
-      "attempt": 3,
-      "evidence": "Xcode 27.2 macOS arm64. Debug e Release aprovados, 99/99 testes em Debug. API local com PostgreSQL, duas contas sintéticas, paginação, bloqueio, renovação única e saída. Ver registros/aceite-consulta.md. Pendentes homologação HTTPS, matriz completa e destinos móveis.",
+      "baseSHA": "c7ec8ecfd57f7911941013436eb57f001c19302a",
+      "attempt": 4,
+      "evidence": "macOS arm64, Xcode 27.2 Debug e Release, 114 testes em Debug. Seletor BRL/USD, PTAX, quatro telas autenticadas e M1 parcial sem modelo. 53 testes da API. Ver registros/aceite-consulta.md. Pendentes HTTPS, biometria, acessibilidade completa, medições e destinos móveis.",
       "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
       "scope": "Código e verificações locais macOS. Aceite completo em B12."
     },

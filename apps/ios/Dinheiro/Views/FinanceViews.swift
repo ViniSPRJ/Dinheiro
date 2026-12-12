@@ -21,8 +21,7 @@ struct FinanceViews: View {
     @ViewBuilder private var screen: some View {
         switch section {
         case .overview:
-            // As rotas de análise não informam a moeda dos agregados.
-            OverviewScreen(dashboard: repository.dashboard, flow: repository.cashFlow, currency: nil)
+            OverviewScreen(dashboard: repository.dashboard, flow: repository.cashFlow)
         case .accounts:
             AccountsScreen(load: repository.accounts)
         case .entries:
