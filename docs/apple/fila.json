@@ -503,7 +503,11 @@
         "docs/apple/registros/cache.md"
       ],
       "card": "tarefas/C01.md",
-      "status": "pendente"
+      "status": "em_revisao",
+      "attempt": 1,
+      "baseSHA": "b25503854f24874478bf7646cce161c20aca1825",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "evidence": "Candidato em 99b8ac6. Ver registros/candidatos.md, lote C. Dependências de homologação preservadas."
     },
     {
       "id": "C02",
@@ -517,7 +521,11 @@
         "apps/ios/Tests/CachePolicyTests.swift"
       ],
       "card": "tarefas/C02.md",
-      "status": "pendente"
+      "status": "em_revisao",
+      "attempt": 1,
+      "baseSHA": "b25503854f24874478bf7646cce161c20aca1825",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "evidence": "Candidato em 99b8ac6. Ver registros/candidatos.md, lote C. Dependências de homologação preservadas."
     },
     {
       "id": "C03",
@@ -531,7 +539,11 @@
         "apps/ios/AppleTests/SnapshotTests.swift"
       ],
       "card": "tarefas/C03.md",
-      "status": "pendente"
+      "status": "em_revisao",
+      "attempt": 1,
+      "baseSHA": "b25503854f24874478bf7646cce161c20aca1825",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "evidence": "Candidato em 99b8ac6. Ver registros/candidatos.md, lote C. Dependências de homologação preservadas."
     },
     {
       "id": "C04",
@@ -546,7 +558,11 @@
         "apps/ios/Dinheiro/SessionStore.swift"
       ],
       "card": "tarefas/C04.md",
-      "status": "pendente"
+      "status": "em_revisao",
+      "attempt": 1,
+      "baseSHA": "b25503854f24874478bf7646cce161c20aca1825",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "evidence": "Candidato em 99b8ac6. Ver registros/candidatos.md, lote C. Dependências de homologação preservadas."
     },
     {
       "id": "D01",
@@ -559,7 +575,11 @@
         "docs/apple/registros/escrita.md"
       ],
       "card": "tarefas/D01.md",
-      "status": "pendente"
+      "status": "em_revisao",
+      "attempt": 1,
+      "baseSHA": "b25503854f24874478bf7646cce161c20aca1825",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "evidence": "Candidato em 99b8ac6. Ver registros/candidatos.md, lote D. Dependências de homologação preservadas."
     },
     {
       "id": "D02",
@@ -573,7 +593,11 @@
         "apps/ios/Tests/EntryDraftTests.swift"
       ],
       "card": "tarefas/D02.md",
-      "status": "pendente"
+      "status": "em_revisao",
+      "attempt": 1,
+      "baseSHA": "b25503854f24874478bf7646cce161c20aca1825",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "evidence": "Candidato em 99b8ac6. Ver registros/candidatos.md, lote D. Dependências de homologação preservadas."
     },
     {
       "id": "D03",
@@ -586,7 +610,11 @@
         "apps/ios/Dinheiro/Views/EntryForm.swift"
       ],
       "card": "tarefas/D03.md",
-      "status": "pendente"
+      "status": "em_revisao",
+      "attempt": 1,
+      "baseSHA": "b25503854f24874478bf7646cce161c20aca1825",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "evidence": "Candidato em 99b8ac6. Ver registros/candidatos.md, lote D. Dependências de homologação preservadas."
     },
     {
       "id": "D04",
@@ -601,7 +629,11 @@
         "apps/ios/AppleTests/EntryServiceTests.swift"
       ],
       "card": "tarefas/D04.md",
-      "status": "pendente"
+      "status": "em_revisao",
+      "attempt": 1,
+      "baseSHA": "b25503854f24874478bf7646cce161c20aca1825",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "evidence": "Candidato em 99b8ac6. Ver registros/candidatos.md, lote D. Dependências de homologação preservadas."
     },
     {
       "id": "D05",
@@ -615,7 +647,11 @@
         "apps/ios/Tests/BudgetTests.swift"
       ],
       "card": "tarefas/D05.md",
-      "status": "pendente"
+      "status": "em_revisao",
+      "attempt": 1,
+      "baseSHA": "b25503854f24874478bf7646cce161c20aca1825",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "evidence": "Candidato em 99b8ac6. Ver registros/candidatos.md, lote D. Dependências de homologação preservadas."
     },
     {
       "id": "D06",
@@ -629,7 +665,11 @@
         "apps/ios/Tests/GoalTests.swift"
       ],
       "card": "tarefas/D06.md",
-      "status": "pendente"
+      "status": "em_revisao",
+      "attempt": 1,
+      "baseSHA": "b25503854f24874478bf7646cce161c20aca1825",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "evidence": "Candidato em 99b8ac6. Ver registros/candidatos.md, lote D. Dependências de homologação preservadas."
     },
     {
       "id": "D07",
@@ -643,7 +683,11 @@
         "apps/ios/Dinheiro/Views/PlanningScreen.swift"
       ],
       "card": "tarefas/D07.md",
-      "status": "pendente"
+      "status": "em_revisao",
+      "attempt": 1,
+      "baseSHA": "b25503854f24874478bf7646cce161c20aca1825",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "evidence": "Candidato em 99b8ac6. Ver registros/candidatos.md, lote D. Dependências de homologação preservadas."
     },
     {
       "id": "D08",
@@ -656,7 +700,11 @@
         "docs/apple/registros/importacao.md"
       ],
       "card": "tarefas/D08.md",
-      "status": "pendente"
+      "status": "em_revisao",
+      "attempt": 1,
+      "baseSHA": "b25503854f24874478bf7646cce161c20aca1825",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "evidence": "Candidato em 99b8ac6. Ver registros/candidatos.md, lote D. Dependências de homologação preservadas."
     },
     {
       "id": "E01",
@@ -670,7 +718,11 @@
         "apps/ios/Tests/DividendTests.swift"
       ],
       "card": "tarefas/E01.md",
-      "status": "pendente"
+      "status": "em_revisao",
+      "attempt": 1,
+      "baseSHA": "b25503854f24874478bf7646cce161c20aca1825",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "evidence": "Candidato em 99b8ac6. Ver registros/candidatos.md, lote E. Dependências de homologação preservadas."
     },
     {
       "id": "E02",
@@ -684,7 +736,11 @@
         "apps/ios/Tests/BenchmarkTests.swift"
       ],
       "card": "tarefas/E02.md",
-      "status": "pendente"
+      "status": "em_revisao",
+      "attempt": 1,
+      "baseSHA": "b25503854f24874478bf7646cce161c20aca1825",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "evidence": "Candidato em 99b8ac6. Ver registros/candidatos.md, lote E. Dependências de homologação preservadas."
     },
     {
       "id": "E03",
@@ -698,7 +754,11 @@
         "apps/ios/Tests/TaxTests.swift"
       ],
       "card": "tarefas/E03.md",
-      "status": "pendente"
+      "status": "em_revisao",
+      "attempt": 1,
+      "baseSHA": "b25503854f24874478bf7646cce161c20aca1825",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "evidence": "Candidato em 99b8ac6. Ver registros/candidatos.md, lote E. Dependências de homologação preservadas."
     },
     {
       "id": "E04",
@@ -714,7 +774,11 @@
         "apps/ios/Dinheiro/Views/BenchmarkTile.swift"
       ],
       "card": "tarefas/E04.md",
-      "status": "pendente"
+      "status": "em_revisao",
+      "attempt": 1,
+      "baseSHA": "b25503854f24874478bf7646cce161c20aca1825",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "evidence": "Candidato em 99b8ac6. Ver registros/candidatos.md, lote E. Dependências de homologação preservadas."
     },
     {
       "id": "E05",
@@ -731,7 +795,11 @@
         "apps/ios/Dinheiro/Views/PortfolioScreen.swift"
       ],
       "card": "tarefas/E05.md",
-      "status": "pendente"
+      "status": "em_revisao",
+      "attempt": 1,
+      "baseSHA": "b25503854f24874478bf7646cce161c20aca1825",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "evidence": "Candidato em 99b8ac6. Ver registros/candidatos.md, lote E. Dependências de homologação preservadas."
     },
     {
       "id": "F01",
@@ -744,7 +812,11 @@
         "docs/apple/registros/ia.md"
       ],
       "card": "tarefas/F01.md",
-      "status": "pendente"
+      "status": "em_revisao",
+      "attempt": 1,
+      "baseSHA": "b25503854f24874478bf7646cce161c20aca1825",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "evidence": "Candidato em 99b8ac6. Ver registros/candidatos.md, lote F. Dependências de homologação preservadas."
     },
     {
       "id": "F02",
@@ -758,7 +830,11 @@
         "apps/ios/Tests/AdvisorContextTests.swift"
       ],
       "card": "tarefas/F02.md",
-      "status": "pendente"
+      "status": "em_revisao",
+      "attempt": 1,
+      "baseSHA": "b25503854f24874478bf7646cce161c20aca1825",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "evidence": "Candidato em 99b8ac6. Ver registros/candidatos.md, lote F. Dependências de homologação preservadas."
     },
     {
       "id": "F03",
@@ -771,7 +847,11 @@
         "apps/ios/Dinheiro/Views/AdvisorPreview.swift"
       ],
       "card": "tarefas/F03.md",
-      "status": "pendente"
+      "status": "em_revisao",
+      "attempt": 1,
+      "baseSHA": "b25503854f24874478bf7646cce161c20aca1825",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "evidence": "Candidato em 99b8ac6. Ver registros/candidatos.md, lote F. Dependências de homologação preservadas."
     },
     {
       "id": "F04",
@@ -784,7 +864,11 @@
         "docs/apple/registros/piloto-ia.md"
       ],
       "card": "tarefas/F04.md",
-      "status": "pendente"
+      "status": "em_revisao",
+      "attempt": 1,
+      "baseSHA": "b25503854f24874478bf7646cce161c20aca1825",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "evidence": "Candidato em 99b8ac6. Ver registros/candidatos.md, lote F. Dependências de homologação preservadas."
     },
     {
       "id": "G01",
@@ -797,7 +881,11 @@
         "apps/ios/Dinheiro/Views/MacCommands.swift"
       ],
       "card": "tarefas/G01.md",
-      "status": "pendente"
+      "status": "em_revisao",
+      "attempt": 1,
+      "baseSHA": "b25503854f24874478bf7646cce161c20aca1825",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "evidence": "Candidato em 99b8ac6. Ver registros/candidatos.md, lote G. Dependências de homologação preservadas."
     },
     {
       "id": "G02",
@@ -811,7 +899,11 @@
         "apps/ios/Tests/WidgetPolicyTests.swift"
       ],
       "card": "tarefas/G02.md",
-      "status": "pendente"
+      "status": "em_revisao",
+      "attempt": 1,
+      "baseSHA": "b25503854f24874478bf7646cce161c20aca1825",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "evidence": "Candidato em 99b8ac6. Ver registros/candidatos.md, lote G. Dependências de homologação preservadas."
     },
     {
       "id": "G03",
@@ -825,7 +917,11 @@
         "docs/apple/registros/extensoes.md"
       ],
       "card": "tarefas/G03.md",
-      "status": "pendente"
+      "status": "em_revisao",
+      "attempt": 1,
+      "baseSHA": "b25503854f24874478bf7646cce161c20aca1825",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "evidence": "Candidato em 99b8ac6. Ver registros/candidatos.md, lote G. Dependências de homologação preservadas."
     },
     {
       "id": "G04",
@@ -838,7 +934,11 @@
         "docs/apple/registros/distribuicao.md"
       ],
       "card": "tarefas/G04.md",
-      "status": "pendente"
+      "status": "em_revisao",
+      "attempt": 1,
+      "baseSHA": "b25503854f24874478bf7646cce161c20aca1825",
+      "reviewerSession": "6f4b4be7-bc27-4bd5-aae8-cc07e56f4cbf",
+      "evidence": "Candidato em 99b8ac6. Ver registros/candidatos.md, lote G. Dependências de homologação preservadas."
     }
   ],
   "preparation": [

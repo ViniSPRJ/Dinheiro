@@ -1,6 +1,6 @@
 # Fila de execução
 
-Todos os cartões começam pendentes. [PRD](PRD.md) · [Supervisão](SUPERVISOR.md) · [Registro JSON](fila.json)
+Consulte o [estado dos lotes](registros/candidatos.md) e a fila JSON para acompanhar o aceite. [PRD](PRD.md) · [Supervisão](SUPERVISOR.md) · [Registro JSON](fila.json)
 
 | ID | Entrega | Executor | Depende de |
 |---|---|---|---|
