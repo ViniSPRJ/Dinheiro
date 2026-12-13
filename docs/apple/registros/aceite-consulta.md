@@ -2,6 +2,46 @@
 
 **Bloqueada para homologação.** A00–B11 cobrem a implementação local para macOS. A base é `49b116e7e6c091e7490be81611fe156655e074c8` em `feat/apple-native`, com alterações ainda sem commit no primeiro ensaio. O executável Release daquele ensaio tem SHA-256 `d5a1709b370c8880aa0789cd4338ad8666e9faf48be1e43323017068dd8326fe`. Repetir as verificações para qualquer nova revisão.
 
+## B12 · Rodada 8 em 12/12/2026
+
+Base Apple `60ab4c5`. Xcode 27.2 (27B52), Mac M5 Max e mesmos simuladores da rodada 6. Os testes de interface e as medições usaram cópias descartáveis, identificadores locais de teste e dados sintéticos. Nenhuma requisição a produção.
+
+### A09 · Saída na barra lateral
+
+No iPad em largura regular, tocar em Sair no rodapé não devolveu o formulário nem gerou logout. Reproduzi no extrato após girar o dispositivo e também na tela inicial. Com o botão na barra superior da coluna lateral, um toque gerou POST de saída com resposta 200 e permitiu entrar como B. A alteração preserva o rodapé no Mac e o botão das abas no iPhone.
+
+### Fluxo de consulta
+
+Um XCUITest aprovado por simulador, `R8/testMatrix()`. No iPhone a execução inicial usou as abas da base. No iPad a execução final usou a correção A09. O servidor HTTP de teste em loopback não verifica credenciais. Os arquivos de teste não integram o alvo distribuído. Para repetir em uma cópia, criar alvo de UI com XCUIApplication em pt-BR e executar `xcodebuild -scheme Dinheiro -project Dinheiro.xcodeproj -destination "platform=iOS Simulator,id=$ID" -parallel-testing-enabled NO test` com o roteiro abaixo.
+
+| Cenário | Evidência nos dois simuladores |
+|---|---|
+| Renovação | Resumo e fluxo retornaram 401, uma renovação respondeu 200 e ambas as leituras voltaram a responder 200. |
+| Visão geral | A interface exibiu saldo 60 e a legenda do gráfico com receitas 100 e despesas 40. O app calcula o saldo pela diferença. A simulação não valida o cálculo no servidor. |
+| Contas | Sem PTAX, saldos 100 BRL e 20 USD, aviso de separação e ausência de 120. Atualizar cotação trouxe taxa 5. A seleção BRL → USD → BRL exibiu 200 → 40 → 200. |
+| Lançamentos | Transferência de 10 identificada. A segunda página retornou 503 e depois 200 pelo botão de repetição. Data 29/02/2024 em retrato e paisagem. Ao retornar a retrato, página 2. Anterior recuperou a linha original. O 503 não representa desconexão física. |
+| Troca e expiração | Após sair de A e entrar em B, fluxo e contas vazios, sem os nomes de A na tela de contas. Atualização e renovação retornaram 401, com aviso de sessão expirada e formulário de entrada. |
+
+### Medições locais do painel
+
+Dez entradas e dez atualizações por destino, incluindo a primeira execução. Release com ENABLE_TESTABILITY=YES e marcadores temporários, antes do ajuste A09. Mesmo transporte em memória para os três destinos. Patrimônio 200 BRL, receita 100, despesa 40, um mês no gráfico e cotação 5. Teste hospedado com SessionStore, AppNavigation, CurrencyDisplay e FinanceViews. Cronômetro monotônico desde signIn ou a ação de atualização da barra até os dois eventos SwiftUI onAppear do patrimônio e do gráfico, verificados a cada 1 ms. No Mac a janela hospedada precisou de tamanho explícito de 900 × 680. O ensaio mede a apresentação lógica da tela e exclui digitação, trânsito de rede, servidor e confirmação do primeiro quadro na tela física.
+
+| Destino | Entrada mediana / máxima (ms) | Atualização mediana / máxima (ms) |
+|---|---:|---:|
+| Mac | 88,9 / 148,0 | 35,2 / 40,3 |
+| iPhone 18 Pro | 56,6 / 467,8 | 19,7 / 24,1 |
+| iPad Pro 13″ M5 | 64,0 / 546,2 | 20,8 / 30,4 |
+
+A primeira entrada teve o maior tempo em cada destino. Esses números não são diretamente comparáveis com a medição do Mac via TLS da rodada 5. Repetir com o servidor de homologação antes de estabelecer metas.
+
+### Verificações integradas
+
+Com a correção A09, o esquema Dinheiro compilou em Debug e Release nos três destinos. Em Debug, passaram 182 testes no Mac e 181 em cada simulador, nenhum ignorado. SwiftPM Release passou em 162. Para cada destino usar `xcodebuild -scheme Dinheiro -project apps/ios/Dinheiro.xcodeproj -configuration Debug -destination "$DESTINO" -parallel-testing-enabled NO test` e repetir com Release e build. Os resultados Release do Xcode registraram zero erros. O Mac ainda avisa sobre closures armazenadas em duas entradas de MacCommands.swift.
+
+Na cópia isolada do backend, as migrações passaram em PostgreSQL 17 descartável, acessível exclusivamente por socket Unix. TypeScript sem diagnósticos e 55 testes em 14 arquivos aprovados com as três variáveis de integração da rodada 5 e `vitest run --no-file-parallelism`. O adaptador de teste limitou Supertest ao loopback. Na execução paralela, o teste de M1 observou duas transações da outra suíte quando esperava zero no banco inteiro. Não usar o mesmo banco para suítes paralelas que dependem de tabelas vazias.
+
+B12 continua bloqueada. Ainda faltam servidor HTTPS de homologação, autenticação local pelo proprietário, VoiceOver falado, teclado completo e clique de recuperação do M1 no Mac, desconexão real nos simuladores e Split View no iPad.
+
 ## B12 · Rodada 7 em 12/12/2026
 
 Base `69ba268`, Debug, Xcode 27.2 (27B52). Ensaio isolado de falha parcial da avaliação diária M1 com servidor HTTP sintético em loopback. O login simulado não verifica credenciais. As cópias de teste e o servidor ficaram fora do repositório.

@@ -82,6 +82,14 @@ struct AppNavigation<Content: View>: View {
             .background(Color.surface)
             .navigationSplitViewColumnWidth(min: 180, ideal: 212)
             .navigationTitle("Dinheiro")
+            #if os(iOS)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Sair", role: .destructive, action: onLogout)
+                        .accessibilityIdentifier("app-navigation-logout")
+                }
+            }
+            #else
             .safeAreaInset(edge: .bottom) {
                 Button(role: .destructive) {
                     onLogout()
@@ -95,6 +103,7 @@ struct AppNavigation<Content: View>: View {
                 .padding(.vertical, 8)
                 .accessibilityIdentifier("app-navigation-logout")
             }
+            #endif
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Seções do aplicativo")
         } detail: {
