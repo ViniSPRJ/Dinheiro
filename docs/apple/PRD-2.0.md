@@ -1,6 +1,6 @@
 # Dinheiro 2.0 · Revisão patrimonial e planejamento pessoal
 
-**Proposta de produto · 13/12/2026 · Base b9ca9f1 · Parecer revisado e ensaios isolados**
+**Proposta de produto · 13/12/2026 · Base af564c8 · Parecer revisado e ensaios isolados**
 
 Em cinco minutos no Mac, quero entender o que mudou no meu patrimônio, quanto veio do câmbio e se meu plano continua viável. Se houver uma diferença, quero chegar à fonte. Se uma meta estiver em risco, quero testar uma alternativa sem alterar meus dados.
 
@@ -120,7 +120,7 @@ Cada alerta traz regra, impacto, período, evidência, incerteza e ação possí
 ## 3. Experiência Apple e privacidade
 
 - **Mac primeiro.** Abrir em Revisão, com período e moeda persistindo durante a navegação. A barra lateral reúne Patrimônio, Fluxo, Investimentos, Planejamento e Documentos. Alertas aparecem junto à origem. O copiloto opcional abre no contexto selecionado. Garantir navegação por teclado, VoiceOver, redimensionamento e leitura sem depender de cor. Exibir carga, vazio, falha parcial, horário da última atualização e nova tentativa.
-- **iPad e iPhone.** Preservar B12 nos três destinos. A proposta para as novas telas do iPad exige o piloto aprovado e oito semanas de uso efetivo no Mac, contando as seis do piloto quando houver uso. Testar lista e detalhe em Split View. Para o iPhone, prever resumo e evidências após o piloto. Manter testes, correções e homologação da consulta 1.2 nos três destinos desde já. Seguir o [plano de conexão privada](registros/conexao-ipad.md). Cada dispositivo autentica na API HTTPS privada, independente do Mac de uso diário, sem portas públicas ou acesso direto ao banco.
+- **iPad e iPhone.** Preservar B12 nos três destinos. Iniciar as novas telas do iPad somente após aprovação do piloto e oito semanas de uso efetivo no Mac. Contar desde o início do piloto, incluindo as seis semanas se houver uso. Registrar localmente as semanas com uma revisão concluída. Semanas sem uso não contam. Testar lista e detalhe em Split View. Para o iPhone, prever resumo e evidências após o piloto. Manter testes, correções e homologação da consulta 1.2 nos três destinos desde já. Seguir o [plano de conexão privada](registros/conexao-ipad.md). Cada dispositivo autentica na API HTTPS privada, independente do Mac de uso diário, sem portas públicas ou acesso direto ao banco.
 - **Sessão.** Aplicar isolamento por servidor e usuário a arquivos, alertas, simulações, cache e respostas tardias. Testar duas expirações simultâneas com uma renovação, saída offline, troca de usuário e troca de servidor. Exigir zero dados residuais na interface. Ocultar valores no alternador. Dados offline autorizados levam data e validade, sem gerar diagnóstico novo sobre dados vencidos.
 
 ## 4. Inteligência e planejamento ampliado
@@ -155,17 +155,22 @@ Manter [regras de IA do PRD 1.2](PRD.md#41-copiloto-financeiro-no-mac) e [piloto
 
 O titular pode querer discutir a semana no Codex, Claude, Hermes ou Grok Bot. Um único [contrato MCP privado](registros/mcp.md) deve permitir selecionar cliente e finalidade e liberar uma cópia limitada, com prévia e autorização independentes. Na fase 5, a segunda opinião externa cobre somente patrimônio por data e decomposição da variação por período. A comparação de cenários permanece no copiloto interno. Compartilhar cenários exigiria novo contrato. O perfil padrão informa faixas e moeda, com direção para a variação, sem valores exatos. O modo de agregados exatos exige escolha explícita. Desidentificação não garante anonimato. O canal local não controla o destino posterior da conversa.
 
+Para comparar opiniões, o titular pode entregar o mesmo resumo imutável a vários agentes. Exigir uma autorização por agente, com a mesma versão e os mesmos bytes. Alterar moeda, período, perfil ou campos invalida a comparação. A auditoria distingue os destinatários e cada envio aumenta o número de terceiros com acesso.
+
+Incluir uma opção de leitura de lançamentos selecionados por agente, desligada por padrão e separada da comparação entre agentes. Exigir consentimento explícito por entrega e processamento local verificável. Proibir anexos brutos, identificadores de conta e escrita. A nuvem continua limitada aos agregados do PRD 1.2.
+
 | Etapa | Dependência e aceite |
 |---|---|
 | MCP-01 · demonstração isolada | Usar só [dados fixos fictícios](../../apps/mcp-demo/README.md). Conferir descoberta, chamada e recusa de parâmetros por cliente. Distinguir CLI Grok de Grok Bot hospedado |
 | MCP-02 · consentimento sintético no Mac | Na fase 5, após V2-09 e MCP-01, vincular prévia ao cliente e testar revogação, expiração, concorrência e prevenção de reconstrução por diferença entre clientes |
 | MCP-03 · avaliação de uso real | Após MCP-02 e revisão de privacidade, exigir autorização específica, prova de destino e retenção e os controles do contrato. Continuar bloqueado se algum requisito faltar |
+| MCP-04 · leitura opcional de lançamentos | Na fase 5, testar com dados fictícios a autorização independente por agente e a revogação. Dados reais dependem de MCP-03 e aprovação específica de privacidade. Exigir prova de que nenhuma linha sai para a nuvem |
 
 ## 5. Parecer independente e decisões editoriais
 
 O parecer revisado de Fable 5.2, encaminhado pelo titular, substitui as recomendações de corte anteriores. Fable atua como consultor externo. A proposta retém a conciliação como prioridade, adota o painel fixo e mantém cenários, pesquisa contextual e MCP opcional na ordem da seção 2.
 
-A proposta de acesso a lançamentos por agente requer decisão específica do titular e revisão do contrato de privacidade. Até lá, manter somente agregados no desenho de integração e dados fictícios na demonstração. O prazo de oito semanas para as novas telas do iPad e a absorção da segunda opinião pelo MCP são propostas de planejamento. Não alteram a homologação do PRD 1.2.
+O titular confirmou a inclusão da leitura opcional por agente, da comparação sobre uma cópia idêntica e do prazo para novas telas do iPad. A confirmação é de escopo. A demonstração usa dados fictícios e a homologação do PRD 1.2 continua nos três destinos.
 
 As referências de produto foram a [plataforma Decade](https://decade.com/platform/features), o [manifesto](https://decade.com/manifesto) e a [documentação MCP](https://decade.com/docs/mcp). A proposta não depende de integração com a Decade.
 
