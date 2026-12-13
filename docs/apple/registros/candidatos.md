@@ -26,4 +26,4 @@ O ensaio visual no Mac usou Debug com identificador separado, API local HTTP res
 
 ## Documentos e iPad
 
-A extração web de recibos depende do serviço de OCR. O teste `cd apps/ml-service && PYTHONPATH=. python3 -B app/services/test_receipt_parser.py` passou com texto sintético, incluindo separadores decimais, milhares por espaço e rejeição de recibos com marcadores de dólar. O ensaio local não processou arquivos binários com Tesseract. O [plano para iPad](conexao-ipad.md) pressupõe um endereço privado HTTPS ainda não homologado, com sessão própria no dispositivo.
+A extração web de recibos depende do serviço de OCR. O teste `cd apps/ml-service && PYTHONPATH=. python3 -B app/services/test_receipt_parser.py` passou com texto sintético, incluindo separadores decimais, milhares por espaço e rejeição de recibos com marcadores de dólar. O [ensaio posterior com Tesseract](importacao.md) processou 12 arquivos sintéticos e encontrou erro de leitura em um item. O [plano para iPad](conexao-ipad.md) pressupõe um endereço privado HTTPS ainda não homologado, com sessão própria no dispositivo.

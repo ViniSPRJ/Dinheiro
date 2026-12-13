@@ -30,10 +30,31 @@ def extract_text(file_bytes: bytes, content_type: str) -> str:
     return pytesseract.image_to_string(image, lang="por")
 
 
+# Read one complete line at a time. A subtotal, discount or change due
+# must never supply the amount just because it is larger than the total.
 _TOTAL_PATTERN = re.compile(
-    r"(?:total|valor\s*total|valor)\s*[:\-]?\s*(?:(?:us|r)?\$|usd|brl)?\s*([0-9.,]+(?:[^\S\r\n]+[0-9.,]+)*)", re.IGNORECASE
+    r"(?:valor\s*total|total|valor(?!\s+(?:recebido|pago|do\s+troco)\b))\b\s*(?::\s*|-\s*(?=R\$|BRL)|-\s+)?(.*)",
+    re.IGNORECASE,
 )
-_DATE_PATTERN = re.compile(r"(\d{2})[/.\-](\d{2})[/.\-](\d{2,4})")
+_DATE_PATTERN = re.compile(r"(?<!\d)(?<!\d[/.\-])(\d{2})[/.\-](\d{2})[/.\-](\d{4}|\d{2})(?!\d|[/.\-]\d)")
+
+
+def _receipt_total(raw_text: str) -> Optional[float]:
+    # The response has no currency field. Do not combine nominal amounts.
+    if re.search(r"\b(?:USD|EUR|GBP)\b|US\s*\$|(?<!R)\$|[€£]", raw_text, re.IGNORECASE):
+        return None
+
+    total = None
+    for line in raw_text.splitlines():
+        match = _TOTAL_PATTERN.fullmatch(line.strip())
+        if not match:
+            continue
+        value = re.sub(r"^(?:R\$|BRL)\s*", "", match.group(1), flags=re.IGNORECASE)
+        candidate = _parse_amount(value)
+        if candidate is None or (total is not None and candidate != total):
+            return None
+        total = candidate
+    return total
 
 
 def _parse_amount(raw: str) -> Optional[float]:
@@ -87,14 +108,8 @@ def _parse_merchant(raw_text: str) -> Optional[str]:
 
 def parse_receipt_fields(raw_text: str) -> Dict[str, Any]:
     """Best-effort extraction of amount/date/merchant from OCR'd receipt text."""
-    amounts = [a for a in (_parse_amount(m) for m in _TOTAL_PATTERN.findall(raw_text)) if a is not None]
-    # This API has no currency field. Never prefill a dollar amount as BRL
-    # or compare nominal amounts across currencies.
-    has_dollar = re.search(r"(?i)\bUSD\b|US\s*\$|(?<![Rr])\$", raw_text)
-    amount = max(amounts) if amounts and not has_dollar else None
-
     return {
-        "amount": amount,
+        "amount": _receipt_total(raw_text),
         "date": _parse_date(raw_text),
         "merchant": _parse_merchant(raw_text),
         "raw_text": raw_text,

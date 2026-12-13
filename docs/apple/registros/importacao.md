@@ -11,7 +11,22 @@
 | CSV e OFX | [Controlador](../../../apps/api/src/controllers/transaction.controller.ts), linhas 500–506. `POST /api/transactions/import` responde HTTP 501. | Não interpreta nem grava linhas. |
 | Planilhas XLSX e aplicativo Apple | Sem leitor XLSX identificado nas aplicações. Nenhum seletor de arquivo ou integração com a extração de recibos localizado em `apps/ios/Dinheiro`. | Nenhum desses fluxos está comprovado no app nativo. |
 
-O [cliente de OCR](../../../apps/api/src/services/receiptService.ts) encaminha identificador do usuário, arquivo e nome ao serviço configurado. O [serviço](../../../apps/ml-service/app/main.py) tenta sugerir categoria e devolve também texto bruto. O [parser](../../../apps/ml-service/app/services/receipt_parser.py) rasteriza o PDF, lê imagens com Pillow e executa Tesseract em português. Procura uma única combinação de estabelecimento, data e maior total. Um extrato de várias linhas ou um PDF com vários recibos exige outro fluxo. O parser da base convertia `12.34` em `1234`. A correção aceita casas decimais com ponto ou vírgula e recusa `1.234` isolado por ambiguidade. Com marcadores USD, US$ ou dólar avulso, inclusive em recibos mistos, a extração deixa o valor em branco enquanto o contrato não transportar a moeda. A correção também trata espaços de agrupamento e rejeita grupos malformados. Os [testes existentes](../../../apps/ml-service/app/services/test_receipt_parser.py) partem de texto, sem comprovar OCR de arquivos reais.
+O [cliente de OCR](../../../apps/api/src/services/receiptService.ts) encaminha identificador do usuário, arquivo e nome ao serviço configurado. O [serviço](../../../apps/ml-service/app/main.py) tenta sugerir categoria e devolve também texto bruto. O [parser](../../../apps/ml-service/app/services/receipt_parser.py) rasteriza o PDF, lê imagens com Pillow e executa Tesseract em português. Procura estabelecimento, data e um total sem divergências entre as linhas reconhecidas. Um extrato de várias linhas ou um PDF com vários recibos exige outro fluxo. O parser da base convertia `12.34` em `1234`. A correção aceita casas decimais com ponto ou vírgula e recusa `1.234` isolado por ambiguidade. Com marcadores USD, US$ ou dólar avulso, inclusive em recibos mistos, a extração deixa o valor em branco enquanto o contrato não transportar a moeda. A correção também trata espaços de agrupamento e rejeita grupos malformados. Os [testes existentes](../../../apps/ml-service/app/services/test_receipt_parser.py) partem de texto, sem comprovar OCR de arquivos reais.
+
+## Verificação local do leitor de recibos em 12/12/2026
+
+Em `60ab4c5`, o leitor sugeria 100 para subtotal 100, desconto 15 e total 85. A busca encontrava TOTAL dentro de SUBTOTAL e escolhia o maior número. A correção considera linhas inteiras iniciadas por TOTAL, VALOR TOTAL ou VALOR. Se os candidatos reconhecidos divergirem ou um deles for inválido, deixa o valor em branco. O ano da data precisa ter dois ou quatro algarismos. Reproduzir os casos de texto com `cd apps/ml-service && PYTHONPATH=. python3 -B app/services/test_receipt_parser.py`.
+
+Ensaio isolado com Python 3.11, Tesseract 5.5.5 em português, Poppler 26.12.0 e as versões de Pillow, pytesseract e pdf2image do serviço. Renderizei quatro recibos sintéticos em Arial 64 sobre fundo branco de 1250 × 640 pixels, cada um em PNG, JPEG e PDF de uma página a 200 dpi. Passei os bytes locais por `extract_text` e `parse_receipt_fields`, sem upload.
+
+| Caso | Resultado nos três formatos |
+|---|---|
+| Total R$ 35,50 | 35,50, data e estabelecimento corretos |
+| Total USD 35,50 | Valor em branco, data e estabelecimento corretos |
+| Subtotal 100, desconto 15 e total 85 | 85 |
+| Totais 90 e 20 | Valor em branco |
+
+Em JPEG e PDF dos dois primeiros casos, o OCR leu 25,90 onde o item dizia 25,50. O total impresso permaneceu legível. Os 12 resultados de valor esperados não garantem a fidelidade do texto bruto. A conferência visual continua necessária. O ensaio não cobre API multipart, categorização, fotos reais, extratos nem seleção de arquivos no cliente Apple.
 
 ## Prévia proposta
 
