@@ -164,6 +164,8 @@ struct AccountsScreen: View {
                     }
                 }
             }
+            // Recria as linhas ao alternar entre grupos originais e saldo convertido.
+            .id(consolidated != nil)
             .padding(24)
         }
     }

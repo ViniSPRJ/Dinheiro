@@ -2,6 +2,23 @@
 
 **Bloqueada para homologação.** A00–B11 cobrem a implementação local para macOS. A base é `49b116e7e6c091e7490be81611fe156655e074c8` em `feat/apple-native`, com alterações ainda sem commit no primeiro ensaio. O executável Release daquele ensaio tem SHA-256 `d5a1709b370c8880aa0789cd4338ad8666e9faf48be1e43323017068dd8326fe`. Repetir as verificações para qualquer nova revisão.
 
+## B12 · Rodada 9 em 12/12/2026
+
+### B05 · Conferência do valor por conta
+
+Base `b9a758b`. Repeti o roteiro móvel da rodada 8 com texto ampliado (`UICTContentSizeCategoryAccessibilityM`). O fluxo até a expiração de B passou nos dois simuladores, mas a conferência das capturas revelou uma falha que a asserção do saldo consolidado não detectava. Após recuperar a PTAX, a lista manteve valores na moeda de origem apesar de mostrar o consolidado na moeda escolhida. Reproduzi também no Mac em NSHostingView.
+
+A correção muda a identidade da pilha de contas na transição entre grupos por moeda e saldo consolidado. Assim as linhas anteriores não são reutilizadas no outro modo. O teste de regressão na cópia isolada passou a verificar o rótulo de acessibilidade completo de cada linha convertida, além do cartão e das capturas. Para repetir, começar em BRL com contas A de R$ 100 e B de US$ 20, sem PTAX, e atualizar para taxa 5.
+
+| Ação | Resultado esperado e observado |
+|---|---|
+| Selecionar USD | Total US$ 40,00. A exibe US$ 20,00 com R$ 100,00 abaixo. |
+| Voltar a BRL | Total R$ 200,00. B exibe R$ 100,00 com US$ 20,00 abaixo. |
+| No Mac mudar a taxa de 5 para 4 em USD | Total US$ 45,00. A exibe US$ 25,00 e preserva R$ 100,00. |
+| No Mac retirar a cotação | Voltam os dois grupos originais, sem consolidado. |
+
+As duas primeiras verificações usaram XCUITest nos simuladores com texto ampliado e inspeção das capturas no Mac hospedado. No Mac a ordem foi BRL, USD, alteração e retirada da taxa. O teste móvel da correção terminou após conferir as linhas. A inspeção de texto ampliado cobre as telas capturadas, sem atestar VoiceOver ou todos os tamanhos de texto. B12 segue bloqueada pelos demais critérios da rodada 8.
+
 ## B12 · Rodada 8 em 12/12/2026
 
 Base Apple `60ab4c5`. Xcode 27.2 (27B52), Mac M5 Max e mesmos simuladores da rodada 6. Os testes de interface e as medições usaram cópias descartáveis, identificadores locais de teste e dados sintéticos. Nenhuma requisição a produção.
