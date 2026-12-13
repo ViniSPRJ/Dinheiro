@@ -6,6 +6,7 @@ struct FinanceViews: View {
     @EnvironmentObject private var offline: OfflineBalances
     @State private var entryDemo = false
     #if os(macOS)
+    @State private var reserveDemo = false
     @State private var csvDemo = false
     @State private var advisorDemo = false
     #endif
@@ -24,6 +25,7 @@ struct FinanceViews: View {
                     #endif
             }
             #if os(macOS)
+            .sheet(isPresented: $reserveDemo) { ReservePreview() }
             .sheet(isPresented: $csvDemo) { StatementCSVPreview() }
             .sheet(isPresented: $advisorDemo) { AdvisorPreview() }
             #endif
@@ -36,6 +38,7 @@ struct FinanceViews: View {
                     Button("Prévia CSV", systemImage: "tablecells") { csvDemo = true }
                 }
                 if section == .overview {
+                    Button("Liquidez", systemImage: "drop") { reserveDemo = true }
                     Button("Prévia do copiloto", systemImage: "sparkles") { advisorDemo = true }
                 }
                 #endif
