@@ -8,7 +8,7 @@
 |---|---|---|
 | Foto ou PDF de recibo na web | [Formulário](../../../apps/web/src/components/features/TransactionModal.tsx), linhas 180–208 e 242–254. O seletor aceita `image/*` e `application/pdf`. | Selecionar envia o arquivo para extração. Valor, data e estabelecimento podem preencher campos. Salvar é uma ação separada. |
 | Recibo na API | [Rotas](../../../apps/api/src/routes/transaction.routes.ts), linhas 7–17, e [controlador](../../../apps/api/src/controllers/transaction.controller.ts), linhas 508–538. `POST /api/transactions/extract-receipt` autenticado, um campo multipart `file` em memória, até 10 MiB. | A extração não cria transação. A API pode responder HTTP 200 com `available: false`. Manter entrada manual disponível. |
-| CSV e OFX | [Controlador](../../../apps/api/src/controllers/transaction.controller.ts), linhas 500–506. `POST /api/transactions/import` responde HTTP 501. | Não interpreta nem grava linhas. |
+| CSV e OFX na API | [Controlador](../../../apps/api/src/controllers/transaction.controller.ts), linhas 500–506. `POST /api/transactions/import` responde HTTP 501. | Não interpreta nem grava linhas. |
 | Planilhas XLSX e aplicativo Apple | Sem leitor XLSX identificado nas aplicações. Nenhum seletor de arquivo ou integração com a extração de recibos localizado em `apps/ios/Dinheiro`. | Nenhum desses fluxos está comprovado no app nativo. |
 
 O [cliente de OCR](../../../apps/api/src/services/receiptService.ts) encaminha identificador do usuário, arquivo e nome ao serviço configurado. O [serviço](../../../apps/ml-service/app/main.py) tenta sugerir categoria e devolve também texto bruto. O [parser](../../../apps/ml-service/app/services/receipt_parser.py) rasteriza o PDF, lê imagens com Pillow e executa Tesseract em português. Procura estabelecimento, data e um total sem divergências entre as linhas reconhecidas. Um extrato de várias linhas ou um PDF com vários recibos exige outro fluxo. O parser da base convertia `12.34` em `1234`. A correção aceita casas decimais com ponto ou vírgula e recusa `1.234` isolado por ambiguidade. Com marcadores USD, US$ ou dólar avulso, inclusive em recibos mistos, a extração deixa o valor em branco enquanto o contrato não transportar a moeda. A correção também trata espaços de agrupamento e rejeita grupos malformados. Os [testes existentes](../../../apps/ml-service/app/services/test_receipt_parser.py) partem de texto, sem comprovar OCR de arquivos reais.
@@ -27,6 +27,14 @@ Ensaio isolado com Python 3.11, Tesseract 5.5.5 em português, Poppler 26.12.0 e
 | Totais 90 e 20 | Valor em branco |
 
 Em JPEG e PDF dos dois primeiros casos, o OCR leu 25,90 onde o item dizia 25,50. O total impresso permaneceu legível. Os 12 resultados de valor esperados não garantem a fidelidade do texto bruto. A conferência visual continua necessária. O ensaio não cobre API multipart, categorização, fotos reais, extratos nem seleção de arquivos no cliente Apple.
+
+## V2-02a · Prévia CSV no Mac
+
+Em **Lançamentos → Prévia CSV**, o [editor](../../../apps/ios/Dinheiro/Views/StatementCSVPreview.swift) abre o exemplo abaixo em memória. Usar apenas dados fictícios. O [leitor](../../../apps/ios/Dinheiro/Core/StatementCSV.swift) aceita o cabeçalho e o formato do exemplo, sem aspas ou campos multilinha. Limites da demonstração de texto em UTF-8 são 256 KiB, 1.000 registros e 2.048 bytes por linha. A prévia não acessa o histórico do usuário, não seleciona arquivos, não envia dados e não grava lançamentos.
+
+1. Conferir os resultados do exemplo. Ativar a comparação com o reembolso fictício anterior. As duas ocorrências de a1 devem aparecer como repetidas. Resta apenas o débito de US$ 12,50 no total aceito.
+2. Corrigir a data para 2026-02-28 e clicar em **Rever**. Conferir também o débito de R$ 5,00. Usar **Restaurar exemplo** para desfazer as alterações.
+3. Fechar e reabrir a prévia. O exemplo inicial deve voltar sem a comparação. Os [testes do leitor](../../../apps/ios/Tests/StatementCSVTests.swift) cobrem a distinção entre repetição comprovada e coincidência sem identificador. O aceite interativo com sessão autenticada permanece pendente.
 
 ## Prévia proposta
 
