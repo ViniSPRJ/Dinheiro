@@ -5,7 +5,6 @@ struct PlanningScreen: View {
     let goals: @Sendable () async throws -> GoalDTO
     // A preferência de exibição não comprova a moeda de origem.
     var budgetCurrency: @Sendable (BudgetDTO.Budget) -> String? = { _ in nil }
-    var goalCurrency: @Sendable (GoalDTO.Goal) -> String? = { _ in nil }
 
     var body: some View {
         ScrollView {
@@ -19,7 +18,7 @@ struct PlanningScreen: View {
                 }
                 PlanningSection(title: "Metas", error: "Não foi possível carregar as metas.",
                                 load: goals) { data in
-                    if data.goals.isEmpty { Text("Nenhuma meta em andamento.") }
+                    if data.goals.isEmpty { Text("Nenhuma meta cadastrada.") }
                     ForEach(data.goals) { goal in
                         goalRow(goal)
                     }
@@ -63,9 +62,26 @@ struct PlanningScreen: View {
         PlanningCard {
             Text(goal.name).font(.headline)
             Text(goal.deadline.map { "Prazo até \($0)" } ?? "Prazo inválido.")
-            progress(goal.percentComplete, label: "da meta")
-            if goal.surpassed { Text("Meta ultrapassada.") }
-            if let currency = goalCurrency(goal), currency == "BRL" || currency == "USD" {
+            if goal.targetAmount.value > 0 {
+                if goal.percentComplete >= 100 && goal.currentAmount.value < goal.targetAmount.value {
+                    Text("Menos de 100% da meta")
+                } else {
+                    progress(goal.percentComplete, label: "da meta")
+                }
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                    if let today = CivilDay(date: context.date, calendar: CivilDate.saoPaulo) {
+                        switch goal.deadlineState(on: today) {
+                        case .overdue: Text("Prazo vencido.").foregroundStyle(Color.warning)
+                        case .dueToday: Text("Vence hoje.")
+                        case .reachedByBalance: Text(goal.surpassed ? "Meta ultrapassada." : "Meta atingida.")
+                        case .upcoming, .invalidDate: EmptyView()
+                        }
+                    }
+                }
+            } else {
+                Text("Valor da meta inválido.")
+            }
+            if let currency = goal.currency?.rawValue {
                 Text("\(goal.currentAmount.formatted(currency)) de \(goal.targetAmount.formatted(currency))")
             } else {
                 Text("Moeda da meta sem confirmação.")

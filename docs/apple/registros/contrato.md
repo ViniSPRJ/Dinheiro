@@ -76,3 +76,11 @@ Esta seção substitui as limitações de moeda do painel e do fluxo descritas n
 - `GET /api/analytics/currency-flow` entrega months com seis meses até hoje, cada um com month, income e expenses. As duas rotas usam data civil, incluem pendências conforme as análises existentes e excluem transferências. O app não usa os totais nominais das rotas de análise antigas.
 - A preferência local de exibição não modifica a conta. Uma mesma PTAX é aplicada a todo o histórico para comparação visual. A conversão não representa cotação de execução nem custo fiscal histórico. Uma conta com saldo, lançamentos, transferências, posições ou recorrências não pode mudar de moeda por PATCH (409). O histórico anterior à proteção pressupõe que a moeda registrada na conta esteja correta.
 - Em investments, o cliente usa o custo individual com `acquisitionCurrency` explícita (BRL ou USD). Registros antigos sem moeda não recebem valor presumido. Um único custo sem moeda impede a consolidação da carteira. M1 mantém data de corte e cobertura, convertendo só o valor apresentado. O Mac não faz inferência.
+
+## PTAX histórica de venda · 13/12/2026
+
+As rotas autenticadas `GET /api/analytics/ptax/:inicio` e `GET /api/analytics/ptax/:inicio/:fim` recebem datas civis ISO de 01/07/1994 até hoje em São Paulo. A janela inclui os extremos e admite até 31 dias. Sem fim, consultar um dia. Períodos inválidos retornam 400, sessão ausente 401 e falha de consulta ou de formato no BCB 503. A rota sem datas continua atendendo à conversão atual.
+
+O objeto data contém start, end, observations em ordem crescente e previous separado, nulo se não houver publicação nos sete dias anteriores. Cada ponto contém date e rate, venda em reais por dólar em texto decimal. A fonte histórica é CotacaoMoedaPeriodo do BCB para USD. Só aceitar tipoBoletim igual a Fechamento. Excluir abertura, intermediários e fechamento interbancário. O cache em memória compartilha até 128 intervalos públicos por 15 minutos. Não enviar credenciais nem dados da carteira ao BCB.
+
+Uma lista vazia não classifica o dia como feriado. No Mac, abrir o calendário ao lado da cotação. Se faltar o dia solicitado, identificar a data anterior quando disponível, sem alterar os totais da tela. Uma confirmação do calendário de publicações ainda é necessária para preencher lacunas em cálculos históricos.

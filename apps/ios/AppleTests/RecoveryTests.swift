@@ -132,3 +132,48 @@ private func expectFailure(_ expected: APIError, _ operation: () async throws ->
     await expectFailure(.unavailable) { _ = try await repo.accounts() }
     await expectFailure(.forbidden) { _ = try await repo.accounts() }
 }
+
+@MainActor @Test func historicalPTAXUsesAuthenticatedCivilPathAndExpiresOnLock() async throws {
+    let store = SessionStore(transport: { request in
+        let url = try #require(request.url)
+        let body: String
+        if url.lastPathComponent == "login" {
+            body = loginBody
+        } else {
+            #expect(url.path == "/api/analytics/ptax/2024-03-02")
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer synthetic-access")
+            body = #"{"status":"success","data":{"start":"2024-03-02","end":"2024-03-02","observations":[],"previous":{"date":"2024-03-01","rate":"4.9596"}}}"#
+        }
+        return (Data(body.utf8), HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+    })
+    try await store.signIn(URL(string: "https://demo.invalid/api")!, "sample@example.invalid", "synthetic")
+    let repository = try #require(FinanceRepository(session: store))
+    let selected = try #require(ISO8601DateFormatter().date(from: "2024-03-03T02:30:00Z"))
+    let quote = try await repository.historicalQuote(on: selected)
+    #expect(quote?.date == "2024-03-01")
+    #expect(quote?.rate.value == Decimal(49596) / 10000)
+    store.lock()
+    await expectFailure(.expired) { _ = try await repository.historicalQuote(on: selected) }
+}
+
+@MainActor @Test func planningIncludesCompletedGoalsWithoutAssumingCurrency() async throws {
+    let store = SessionStore(transport: { request in
+        let url = try #require(request.url)
+        let body: String
+        if url.lastPathComponent == "login" {
+            body = loginBody
+        } else {
+            #expect(url.path == "/api/goals")
+            #expect(url.query == "includeCompleted=true")
+            body = #"{"status":"success","data":{"goals":[{"id":"g","name":"Viagem","targetAmount":100,"currentAmount":100,"targetDate":"2026-01-20T00:00:00.000Z","percentComplete":100,"isCompleted":true}]}}"#
+        }
+        return (Data(body.utf8), HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+    })
+    try await store.signIn(URL(string: "https://demo.invalid/api")!, "sample@example.invalid", "synthetic")
+    let repository = try #require(FinanceRepository(session: store))
+    let goals = try await repository.goals()
+    let goal = try #require(goals.goals.first)
+    let today = try #require(CivilDay(serverDate: "2026-02-01"))
+    #expect(goal.deadlineState(on: today) == .reachedByBalance)
+    #expect(goal.currency == nil)
+}

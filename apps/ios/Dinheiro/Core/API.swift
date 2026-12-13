@@ -96,18 +96,18 @@ actor API {
         await onExpiration()
     }
 
-    func get<T: Decodable & Sendable>(_ path: String, page: Int? = nil) async throws -> T {
+    func get<T: Decodable & Sendable>(_ path: String, page: Int? = nil, query: [URLQueryItem] = []) async throws -> T {
         guard let current = token, !closed else { throw APIError.expired }
         let initial = revision
         do {
-            return try await request(path, page: page, bearer: current)
+            return try await request(path, page: page, query: query, bearer: current)
         } catch APIError.expired {
             try Task.checkCancellation()
             guard !closed else { throw APIError.expired }
             if revision == initial { try await renew(initial) }
             guard !closed, let renewed = token else { throw APIError.expired }
             do {
-                return try await request(path, page: page, bearer: renewed)
+                return try await request(path, page: page, query: query, bearer: renewed)
             } catch APIError.expired {
                 await expire()
                 throw APIError.expired
@@ -155,10 +155,10 @@ actor API {
         }
     }
 
-    private func request<T: Decodable>(_ path: String, page: Int? = nil,
+    private func request<T: Decodable>(_ path: String, page: Int? = nil, query: [URLQueryItem] = [],
                                        body: Data? = nil, bearer: String? = nil) async throws -> T {
         guard !closed else { throw APIError.expired }
-        let bytes = try await send(path, page: page, body: body, bearer: bearer)
+        let bytes = try await send(path, page: page, query: query, body: body, bearer: bearer)
         guard !closed else { throw APIError.expired }
         try Task.checkCancellation()
         guard let envelope = try? JSONDecoder().decode(Envelope<T>.self, from: bytes),
@@ -166,8 +166,9 @@ actor API {
         return envelope.data
     }
 
-    private func send(_ path: String, page: Int? = nil, body: Data? = nil, bearer: String? = nil) async throws -> Data {
+    private func send(_ path: String, page: Int? = nil, query: [URLQueryItem] = [], body: Data? = nil, bearer: String? = nil) async throws -> Data {
         var url = base.appendingPathComponent(path)
+        if !query.isEmpty { url.append(queryItems: query) }
         if let page { url.append(queryItems: [URLQueryItem(name: "page", value: String(page))]) }
         var request = URLRequest(url: url)
         if let body {

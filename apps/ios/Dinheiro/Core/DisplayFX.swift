@@ -76,3 +76,28 @@ struct CurrencyFlow: Decodable, Sendable {
         return Array(points.sorted { $0.month < $1.month }.suffix(6))
     }
 }
+
+/// A previous observation is informational only. It never becomes an exact close.
+struct PTAXHistory: Decodable, Sendable {
+    let start: String
+    let end: String
+    let observations: [PTAX]
+    let previous: PTAX?
+
+    static func key(for date: Date) -> String {
+        CivilDay(date: date, calendar: CivilDate.saoPaulo)?.iso ?? ""
+    }
+
+    func observation(for date: Date) throws -> PTAX? {
+        let day = Self.key(for: date)
+        guard start == day, end == day, day >= "1994-07-01", observations.count <= 1,
+              observations.allSatisfy({ $0.date == day && $0.usable(at: date) }) else {
+            throw APIError.invalidResponse
+        }
+        if let previous {
+            guard previous.date >= "1994-07-01", previous.date < day,
+                  previous.usable(at: date) else { throw APIError.invalidResponse }
+        }
+        return observations.first ?? previous
+    }
+}

@@ -18,14 +18,20 @@ struct FinanceRepository: Sendable {
         }
     }
 
-    private func read<T: Decodable & Sendable>(_ path: String, page: Int? = nil) async throws -> T {
+    private func read<T: Decodable & Sendable>(_ path: String, page: Int? = nil, query: [URLQueryItem] = []) async throws -> T {
         try await validate()
-        let result: T = try await api.get(path, page: page)
+        let result: T = try await api.get(path, page: page, query: query)
         try await validate()
         return result
     }
 
     func quote() async throws -> PTAX { try await read("analytics/ptax") }
+    func historicalQuote(on date: Date) async throws -> PTAX? {
+        let day = PTAXHistory.key(for: date)
+        guard !day.isEmpty else { throw APIError.invalidResponse }
+        let history: PTAXHistory = try await read("analytics/ptax/" + day)
+        return try history.observation(for: date)
+    }
     func dashboard() async throws -> CurrencyDashboard { try await read("analytics/currency-dashboard") }
     func cashFlow() async throws -> CurrencyFlow { try await read("analytics/currency-flow") }
     func accounts() async throws -> AccountsDTO { try await read("accounts") }
@@ -33,7 +39,9 @@ struct FinanceRepository: Sendable {
     func dailyReview() async throws -> ReviewDTO { try await read("advisor/daily-review") }
 
     func budgets() async throws -> BudgetDTO { try await read("budgets") }
-    func goals() async throws -> GoalDTO { try await read("goals") }
+    func goals() async throws -> GoalDTO {
+        try await read("goals", query: [URLQueryItem(name: "includeCompleted", value: "true")])
+    }
     func dividends() async throws -> DividendDTO { try await read("dividends/summary") }
     func benchmark() async throws -> BenchmarkDTO { try await read("risk/benchmark") }
     func tax() async throws -> TaxDTO { try await read("tax/summary") }

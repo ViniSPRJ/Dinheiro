@@ -144,3 +144,23 @@ struct DisplayFXTests {
     #expect(CurrencyFlow(months: [month, month]).points(in: fx) == nil)
     #expect(CurrencyFlow(months: [incomplete]).points(in: fx) == nil)
 }
+
+@Test func historicalClosePreservesRequestedCivilDay() throws {
+    let instant = try #require(ISO8601DateFormatter().date(from: "2024-03-03T02:55:00Z"))
+    let day = PTAXHistory.key(for: instant)
+    #expect(day == "2024-03-02")
+    func read(_ previous: String?, _ observations: [String] = [], start: String = "2024-03-02") throws -> String? {
+        let point = { (key: String) in PTAX(date: key, rate: Money(5)) }
+        let history = PTAXHistory(start: start, end: day, observations: observations.map(point),
+                                  previous: previous.map(point))
+        return try history.observation(for: instant)?.date
+    }
+    #expect(try read(nil) == nil)
+    #expect(try read("2024-03-01") == "2024-03-01")
+    #expect(try read("2024-02-29", [day]) == day)
+    #expect(throws: APIError.self) { try read("2024-02-23") }
+    #expect(throws: APIError.self) { try read(day) }
+    #expect(throws: APIError.self) { try read(nil, [day, day]) }
+    #expect(throws: APIError.self) { try read(nil, ["2024-03-03"]) }
+    #expect(throws: APIError.self) { try read(nil, start: "2024-03-01") }
+}

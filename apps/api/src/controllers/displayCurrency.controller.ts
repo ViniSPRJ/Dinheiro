@@ -1,3 +1,4 @@
+import { historicalPTAX, validInterval } from '../services/historicalPTAX.js';
 import type { RequestHandler } from 'express';
 import { prisma } from '../utils/prisma.js';
 import { brazilDay, CurrencyPair, currentPTAX } from '../services/displayCurrency.js';
@@ -6,6 +7,34 @@ export const quote: RequestHandler = async (_req, res) => {
   try {
     res.json({ status: 'success', data: await currentPTAX() });
   } catch {
+    res.status(503).json({ status: 'error', message: 'PTAX indisponível' });
+  }
+};
+
+// Shared cache contains only public rates, never account or session data.
+const history = new Map<string, { until: number; result: ReturnType<typeof historicalPTAX> }>();
+export const quoteHistory: RequestHandler = async (req, res) => {
+  const { start, end = start } = req.params;
+  if (!validInterval(start, end) || end > brazilDay() || Object.keys(req.query).length) {
+    res.status(400).json({ status: 'error', message: 'Período PTAX inválido' });
+    return;
+  }
+  const key = start + '/' + end;
+  let entry = history.get(key);
+  if (!entry || entry.until <= Date.now()) {
+    history.delete(key);
+    if (history.size >= 128) history.delete(history.keys().next().value!);
+    entry = { until: Date.now() + 15 * 60_000, result: historicalPTAX(start, end) };
+    history.set(key, entry);
+  }
+  try {
+    const series = await entry.result;
+    res.json({ status: 'success', data: {
+      start, end, previous: series.find(point => point.date < start) ?? null,
+      observations: series.filter(point => point.date >= start),
+    } });
+  } catch {
+    if (history.get(key) === entry) history.delete(key);
     res.status(503).json({ status: 'error', message: 'PTAX indisponível' });
   }
 };

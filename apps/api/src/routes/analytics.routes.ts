@@ -1,4 +1,4 @@
-import { currencyReport, quote } from "../controllers/displayCurrency.controller.js";
+import { currencyReport, quote, quoteHistory } from "../controllers/displayCurrency.controller.js";
 import { Router } from 'express';
 import { AnalyticsController } from '../controllers/analytics.controller.js';
 import { authMiddleware } from '../middleware/auth.js';
@@ -8,6 +8,7 @@ const router = Router();
 // All routes require authentication
 router.use(authMiddleware);
 router.get("/ptax", quote);
+router.get(["/ptax/:start", "/ptax/:start/:end"], quoteHistory);
 router.get("/currency-dashboard", currencyReport(1));
 router.get("/currency-flow", currencyReport(6));
 

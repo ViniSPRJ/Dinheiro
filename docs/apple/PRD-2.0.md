@@ -1,6 +1,6 @@
 # Dinheiro 2.0 · Revisão patrimonial e planejamento pessoal
 
-**Proposta de produto · 13/12/2026 · Base 26dcf32 · Sem implementação iniciada**
+**Proposta de produto · 13/12/2026 · Base 26dcf32 · Primeiros ensaios isolados**
 
 Em cinco minutos no Mac, quero entender o que mudou no meu patrimônio, quanto veio do câmbio e se meu plano continua viável. Se houver uma diferença, quero chegar à fonte. Se uma meta estiver em risco, quero testar uma alternativa sem alterar meus dados.
 
@@ -68,6 +68,8 @@ Para cada moeda de origem, usar saldo líquido inicial e final S0 e S1 e fatores
 
 O extrato contém uma entrada de R$ 150 e uma despesa de R$ 50. Em USD, a mudança dos saldos vale US$ 19,23 e o câmbio sobre os R$ 800 líquidos iniciais vale −US$ 6,15. Retirar a PTAX final deve ocultar ambos os totais finais convertidos. Nenhuma dessas taxas representa custo fiscal ou preço executável.
 
+O primeiro incremento do [contrato de câmbio](registros/contrato.md) permite ao usuário consultar uma data no Mac. Diferenciar a cotação exata de uma publicação anterior. A consulta isolada não substitui a série de fechamentos patrimoniais de V2-01. Para integração com fechamentos, ainda faltam calendário de publicações, política de validade, persistência versionada e conciliação.
+
 ### 2.3. Documentos
 
 Seguir a [especificação de importação](registros/importacao.md). Começar por CSV e OFX, depois XLSX, PDF textual, digitalização e fotos PNG/JPEG. A prévia mostra original ao lado da extração, página ou linha, moeda, data, sinal, confiança e motivo de rejeição. Diferenciar recibo de extrato. Um recibo pode comprovar uma compra já registrada.
@@ -113,6 +115,16 @@ Manter [regras de IA do PRD 1.2](PRD.md#41-copiloto-financeiro-no-mac) e [piloto
 2. Nuvem exige autorização específica por chamada e validação no backend. Mostrar finalidade, destino, modelo, agregados exatos, custo máximo e saldo dos limites diário e mensal. Excluir texto livre, documentos, transações, posições individuais, identificadores e segredos. Alterações invalidam a autorização. Reservar custo em USD atomicamente. Sem preço ou orçamento, bloquear. Timeout não autoriza repetição nem liberação automática.
 3. Híbrido começa localmente e oferece segunda opinião externa sob pedido. Mostrar divergências lado a lado. Cancelar mantém a análise local. Nenhuma falha dispara troca automática de provedor. Histórico apagável guarda somente metadados operacionais e preserva controles de gasto.
 
+### Análise externa com MCP
+
+O titular pode querer discutir a semana no Codex, Claude, Hermes ou Grok Bot. Um único [contrato MCP privado](registros/mcp.md) deve permitir selecionar cliente e finalidade e liberar uma cópia limitada, com prévia e autorização independentes. O padrão proposto informa direção e faixas sem valores. O modo de agregados exatos exige escolha explícita. Desidentificação não garante anonimato. O canal local não controla o destino posterior da conversa.
+
+| Etapa | Dependência e aceite |
+|---|---|
+| MCP-01 · demonstração isolada | Usar só [dados fixos fictícios](../../apps/mcp-demo/README.md). Conferir descoberta, chamada e recusa de parâmetros por cliente. Distinguir CLI Grok de Grok Bot hospedado |
+| MCP-02 · consentimento sintético no Mac | Após V2-04, vincular prévia ao cliente e testar revogação, expiração, concorrência e prevenção de reconstrução por diferença entre clientes |
+| MCP-03 · avaliação de uso real | Após o piloto e revisão de privacidade, exigir autorização específica, prova de destino e retenção e os controles do contrato. Continuar bloqueado se algum requisito faltar |
+
 ## 5. Parecer independente e decisões editoriais
 
 Fable 5.2 avaliou o resumo da proposta em 13/12/2026 como consultor externo. Não teve acesso aos dados do usuário nem foi encarregado de revisar o código. Pi e Claude Code levantaram separadamente as lacunas de histórico por moeda e projeção de metas. As escolhas abaixo são propostas do coordenador.
@@ -121,7 +133,7 @@ Fable 5.2 avaliou o resumo da proposta em 13/12/2026 como consultor externo. Nã
 |---|---|
 | Antecipar dívidas, documentos e atribuição cambial | Incorporado em 01–04. Isso permite conferir patrimônio líquido antes de confiar em um alerta |
 | Adiar a nuvem até demonstrar erros detectáveis no modo local | Incorporado. Preservar as três modalidades desejadas e liberar por etapas |
-| Cortar pesquisa de ativos, cenários de vida e MCP | Excluir pesquisa genérica e servidor MCP desta versão. Manter cenários ligados a decisões pessoais como evolução posterior |
+| Cortar pesquisa de ativos, cenários de vida e MCP | Excluir pesquisa genérica. Após a sugestão do titular, incluir um piloto MCP privado para análise com ferramentas externas. Manter cenários ligados a decisões pessoais como evolução posterior |
 | Esperar oito semanas no Mac antes do iPad | Preservar a homologação móvel que já está em andamento. Adiar apenas as novas telas de revisão até avaliar o piloto Mac |
 | Comparar com planilha por seis semanas e tolerar menos de 0,5% de diferença | Adotar o ensaio e exigir também zero diferença inexplicada, inclusive abaixo de 0,5%. Não induzir uma transação para demonstrar uso |
 
