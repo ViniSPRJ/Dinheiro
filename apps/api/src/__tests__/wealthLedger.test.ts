@@ -23,6 +23,19 @@ function reviewFor(data: ReturnType<typeof input>, pairs: Array<{ debitId: strin
 }
 
 describe('wealthLedger', () => {
+  it('blocks a closing when excess cash and debt cancel in the net total', () => {
+    const out = wealthLedger(input([
+      account('cash', 'CHECKING', '990', '1000'),
+      account('loan', 'LOAN', '-190', '-200'),
+    ], []));
+    expect(out.totals[0]).toMatchObject({ closing: '800.00', difference: '0.00' });
+    expect(out.accounts).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'cash', difference: '10.00' }),
+      expect.objectContaining({ id: 'loan', difference: '-10.00' }),
+    ]));
+    expect(out.coverageReady).toBe(false);
+  });
+
   it('reconciles the PRD 100 income / 40 expense and an internal transfer', () => {
     const data = input([account('cash', 'CHECKING', '0', '50'), account('savings', 'SAVINGS', '0', '10')], [
       movement('income', 'INCOME', '100', { accountId: 'cash' }),
