@@ -14,6 +14,7 @@ private struct WeeklyRowStyle: LabeledContentStyle {
 struct WeeklyPanel: View {
     @Environment(\.dismiss) private var dismiss
     @State private var demo = WeeklyExample()
+    @State private var alerts = false
     @State private var simulating = false
     @State private var evidence = false
 
@@ -59,6 +60,7 @@ struct WeeklyPanel: View {
         .padding(22)
         .frame(minWidth: 740, minHeight: 670)
         .tint(.indigo)
+        .sheet(isPresented: $alerts) { GoalAlertPanel() }
         .sheet(isPresented: $simulating) { GoalSimulationPanel() }
     }
 
@@ -136,7 +138,10 @@ struct WeeklyPanel: View {
             Text("Viagem em BRL · posição em 31/01/2026").font(.system(.title2, design: .serif).bold())
             Text("A meta usa a conta em reais. A faixa compara aportes mensais de R$ 700 a R$ 1.000 sem atribuir probabilidades.")
             WeeklyGoalView(plan: plan, result: result)
-            Button("Comparar aporte ou prazo") { simulating = true }.buttonStyle(.borderedProminent)
+            HStack {
+                Button("Comparar aporte ou prazo") { simulating = true }.buttonStyle(.borderedProminent)
+                Button("Acompanhar alertas semanais") { alerts = true }
+            }
         }
     }
 
