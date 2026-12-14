@@ -1,0 +1,39 @@
+{
+  "fill": {
+    "automatic-gradient": "srgb:0.29000,0.20000,0.87000,1.00000"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "glass": true,
+          "image-name": "ribbon.svg",
+          "name": "ribbon"
+        },
+        {
+          "glass": true,
+          "image-name": "upper.svg",
+          "name": "upper"
+        },
+        {
+          "glass": true,
+          "image-name": "lower.svg",
+          "name": "lower"
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.45
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.33
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  }
+}

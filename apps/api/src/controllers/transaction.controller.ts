@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { prisma } from '../utils/prisma.js';
-import { NotFoundError, BadRequestError } from '../middleware/errorHandler.js';
+import { NotFoundError, BadRequestError, ConflictError } from '../middleware/errorHandler.js';
 import { Prisma, Transaction } from '@prisma/client';
 import { receiptService } from '../services/receiptService.js';
 
@@ -197,6 +197,21 @@ export class TransactionController {
 
       // Create transaction
       const transaction = await prisma.$transaction(async (tx) => {
+        // Same lock order as bank confirmation. A concurrent import may have
+        // already posted the movement while this manual entry was waiting.
+        const targets = data.type === 'TRANSFER'
+          ? [{ id: data.transferFromId!, type: 'EXPENSE' as const }, { id: data.transferToId!, type: 'INCOME' as const }]
+          : data.accountId ? [{ id: data.accountId, type: data.type }] : [];
+        for (const target of targets.sort((a, b) => a.id.localeCompare(b.id))) {
+          const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Account"
+            WHERE id = ${target.id} AND "userId" = ${userId} AND "deletedAt" IS NULL FOR UPDATE`;
+          if (!locked.length) throw new NotFoundError();
+          const imported = await tx.transaction.findFirst({ where: {
+            userId, accountId: target.id, type: target.type, deletedAt: null,
+            date: data.date, amount: data.amount, externalId: { startsWith: 'bank:' },
+          } });
+          if (imported) throw new ConflictError('Movimento já importado. Confira o histórico.');
+        }
         const created = await tx.transaction.create({
           data: {
             userId,
@@ -497,13 +512,6 @@ export class TransactionController {
     }
   }
 
-  static async import(req: Request, res: Response) {
-    // TODO: Implement CSV/OFX import
-    res.status(501).json({
-      status: 'error',
-      message: 'Import not yet implemented',
-    });
-  }
 
   static async extractReceipt(req: Request, res: Response, next: NextFunction) {
     try {

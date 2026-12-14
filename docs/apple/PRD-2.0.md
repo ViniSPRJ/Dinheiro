@@ -1,0 +1,204 @@
+# Dinheiro 2.0 · Revisão patrimonial e planejamento pessoal
+
+**Proposta de produto · 13/12/2026 · Base af564c8 · Parecer revisado e ensaios isolados**
+
+Em cinco minutos no Mac, quero entender o que mudou no meu patrimônio, quanto veio do câmbio e se meu plano continua viável. Se houver uma diferença, quero chegar à fonte. Se uma meta estiver em risco, quero testar uma alternativa sem alterar meus dados.
+
+Esta proposta complementa o [PRD 1.2](PRD.md), que continua regendo a homologação. Na [fila original](fila.json), 23 cartões estão aprovados, B12 está bloqueado e 25 candidatos C–G estão em revisão. Os identificadores V2 abaixo são propostas separadas. Não liberam escrita, migração, uso de dados reais, inferência, conexão bancária, distribuição ou produção.
+
+## 1. A experiência semanal
+
+A primeira pessoa atendida administra contas e investimentos em reais e dólares, tem compromissos futuros e quer decidir se precisa ajustar o plano. O piloto usa um único titular. Uma visão familiar futura exige autorização individual e regras para bens compartilhados.
+
+1. **Definir o universo.** Selecionar as fontes, confirmar titularidade, moeda, dívidas ou ausência declarada delas, saldo reservado para uma meta, prazo e calendário de aportes. Informar renda e compromissos apenas quando necessários. Permitir pular e indicar quais respostas ficam pendentes.
+2. **Abrir a semana.** Ver datas dos dois fechamentos, patrimônio líquido ou subtotal conhecido, variação explicada e pendências. Alternar entre BRL, USD e valores originais sem alterar o cadastro. Se o fechamento anterior faltar, mostrar o atual e explicar quando será possível comparar.
+3. **Conferir.** Abrir uma variação, percorrer suas parcelas e chegar à conta, posição ou linha de documento. Resolver primeiro dados ausentes ou duplicados. Uma correção em prévia permanece separada dos valores oficiais.
+4. **Decidir.** Ler o principal desvio confirmado, conferir a conta e comparar o plano com uma mudança de aporte ou prazo. Descartar a hipótese restaura a visão original. Uma semana sem desvio pode terminar sem ação.
+5. **Revisitar.** Distinguir um alerta novo, um persistente e um resolvido. Explicar qual mudança encerrou o alerta. Uma fonte que deixou de responder suspende o diagnóstico e mantém a última data válida.
+
+**Exemplo sintético da tela inicial**
+
+> Seu patrimônio líquido passou de R$ 1.300 para R$ 1.420. Dos R$ 120 de aumento, R$ 100 vieram da economia da semana e R$ 20 da alta do dólar. As três fontes declaradas estão conciliadas.
+>
+> Para a viagem, faltam R$ 6.000 em seis aportes. Mantendo R$ 800 por mês, faltarão R$ 1.200. Compare aportar R$ 1.000 com estender o prazo em dois meses.
+
+A meta nominal de R$ 6.400 tem R$ 400 reservados dentro da conta em reais. O exemplo considera rendimento zero. O valor reservado fica fora do dinheiro livre. A simulação compara possibilidades. A capacidade de fazer o aporte depende do fluxo disponível após obrigações.
+
+## 2. Entregas propostas e aceite
+
+### Ordem de produto
+
+As fases organizam o trabalho. Os números dos cartões continuam estáveis. A condição de seis semanas vale para as **fases 3 a 5**. O cartão V2-03 pertence à fase 1.
+
+| Fase | Entrega | Condição de avanço |
+|---|---|---|
+| 1 | Conciliar patrimônio, passivos, documentos e movimentos com procedência. Estabelecer o cálculo reversível básico de prazo e aporte | V2-01 a 03 e núcleo de V2-05 reproduzem os exemplos sem IA |
+| 2 | Entregar as três visões fixas no Mac, com o alerta ligado à meta. Realizar o piloto | V2-04 a 07 aprovados, incluindo as seis semanas da seção 6 |
+| 3 | Ampliar o mesmo motor de simulação para cenários de vida | V2-08 após aprovação do piloto |
+| 4 | Avaliar um ativo no contexto da carteira e do plano | V2-09 após V2-08 |
+| 5 | Usar os mesmos cálculos no copiloto interno e no MCP opcional | V2-10 após V2-09 e revisão de privacidade |
+
+O protótipo sintético MCP-01 já existente fica como evidência técnica. O piloto de seis semanas precisa ser aprovado antes de iniciar qualquer implementação das fases 3 a 5, inclusive a integração do MCP com o app. O motor básico e a faixa inicial da meta fazem parte do piloto.
+
+### Cartões e evidências
+
+| ID | Entrega e dependência | Prova mínima |
+|---|---|---|
+| V2-01 | Definir contrato de fontes e dois fechamentos por moeda, incluindo passivos | Reproduzir o exemplo com dados sintéticos, identificar cada parcela e invalidar uma fonte sem contaminar as demais. Aplicar o teste M1 parcial da seção 2.1 |
+| V2-02 | Prévia de documentos e entrada manual assistida após 01, seguindo D08 | Importar duas vezes o mesmo extrato, cruzar com lançamento existente, corrigir uma linha e cancelar sem gravação |
+| V2-03 | Conciliar contas, carteira, dívidas e fluxo após 01 e 02 | Parear transferência e fatura, separar juros de principal, demonstrar saldo inicial e final em cada moeda e detectar conflito |
+| V2-04 | Painel semanal no Mac após 03, integrado à meta de 05 | Alternar moeda, abrir a origem do câmbio e de um fluxo, corrigir falha de cotação e repetir o fechamento sem mudar resultados. Aplicar o teste M1 parcial da seção 2.1 |
+| V2-05 | Uma meta e simulação de prazo ou aporte após 03 | Reproduzir a viagem, testar vencimento, saldo reservado em duplicidade e capacidade de aporte desconhecida |
+| V2-06 | Um alerta de insuficiência e retorno semanal após 04 e 05 | Demonstrar alerta, adiamento, suspensão por dado incompleto e resolução após novo fechamento, sem duplicação |
+| V2-07 | Piloto acompanhado após 06, B12 e liberação específica para dados e persistência | Seis fechamentos independentes conforme seção 6, com registro sanitizado por versão |
+| V2-08 | Cenários de vida após V2-07 | Variar um parâmetro de uma hipótese de compra de imóvel, comparar com a base e descartar. Preservar os saldos e o plano originais |
+| V2-09 | Pesquisa contextual após V2-08 | Comparar antes e depois de uma substituição hipotética com sobreposição conhecida. Identificar cobertura insuficiente sem inferir exposição zero |
+| V2-10 | Copiloto e MCP opcionais após V2-09 | Com a mesma versão de fontes, moeda e período, comparar o resultado determinístico interno com a projeção autorizada entregue ao agente. Testar negativas e auditoria local |
+
+O [contrato V2-01](registros/fechamentos.md) já tem implementação e testes com dados sintéticos no backend. As [prévias V2-02a a V2-02e](registros/importacao.md) permitem conferir CSV, OFX XML, XLSX, PDF textual ou digitalizado e imagens sintéticas no Mac. O Mac permite mapear colunas, comparar dois extratos fictícios e conferir o saldo do período. A prévia de recibos mostra a imagem e o texto lado a lado. A [conferência V2-03](registros/conciliacao.md) compara contas por moeda e permite vincular movimentos, pagamentos e aquisições durante a revisão. O fechamento corrente no Mac exige saldos conferidos, valores de mercado informados e confirmação de cobertura de passivos. A conversão exige PTAX da data. A comparação histórica dos fechamentos e o fluxo completo de documentos continuam pendentes. O primeiro resultado utilizável reúne 01–06 no Mac com dados sintéticos. V2-02e permite conferir linhas contra o histórico autenticado e confirmar a gravação em conta de teste com recibo por lote. As prévias locais e simulações usam memória temporária. Antes do piloto, validar retenção, recuperação entre sessões, autorização para dados reais e preferências sincronizadas.
+
+No ensaio de V2-06, fornecer os dois fechamentos e as atualizações seguintes na mesma sessão sintética, com relógio controlado. Ao reiniciar, sair ou trocar de servidor, descartar alertas, adiamentos e hipóteses temporários. Reconstruir o estado apenas a partir das entradas da nova sessão. A continuidade entre sessões depende de um cartão de persistência aprovado antes de V2-07.
+
+### Painel mínimo do Mac
+
+Três visões fixas, sem construtor de dashboards. Selecionar período e moeda preserva o contexto ao abrir evidências. Oferecer tabela acessível equivalente aos gráficos.
+
+1. **Patrimônio líquido no tempo.** Exibir os saldos inicial e final e a contribuição de cada parcela. Aportes são entradas externas não classificadas como rendimento. Rendimentos incluem a variação de mercado comprovada, com perdas sinalizadas. Gastos são saídas externas, incluindo juros, tarifas e impostos sem dupla contagem. O câmbio segue a seção 2.2. No exemplo, R$ 150 de entrada + R$ 0 de rendimento + R$ 20 de câmbio − R$ 50 de gastos = R$ 120. Mostrar lacunas e resíduos separadamente. Não atribuí-los a rendimento.
+2. **Trajetória da meta.** Mostrar saldo reservado, objetivo, prazo, trajetória base e faixa de resultados por aporte. Com R$ 400 iniciais, seis aportes de R$ 700 a R$ 1.000 e retorno zero, o intervalo final vai de R$ 4.600 a R$ 6.400. A base de R$ 800 chega a R$ 5.200. Como o limite superior alcança a meta, sinalizar incerteza e explicar a insuficiência da base sem alertar que o fracasso é certo. A faixa representa hipóteses informadas, sem probabilidade implícita. Sem limites definidos, mostrar somente a base e a lacuna.
+3. **Cobertura e atualização.** Por fonte, mostrar data de referência, última coleta, validade, estado e motivo da pendência. Indicar quais cálculos dependem dela. Com duas fontes válidas de três, mostrar 2/3 em contagem de fontes. Não converter essa fração em percentual de patrimônio coberto.
+
+#### Diagnósticos dentro das três visões
+
+Na trajetória da meta, quando o objetivo for reserva, responder primeiro à pergunta “Por quantos meses consigo pagar as despesas essenciais?”. Usar uma frase curta, um indicador com valores atual e alvo, e a ação **Como calculamos** com valores de origem, janela, exclusões, cobertura, data e câmbio. A meta pertence ao usuário. A referência visual da Decade inspira a hierarquia, sem adotar uma faixa universal de meses. Usar títulos serifados, corpo de leitura simples, números alinhados, azul-violeta e fundo discreto em modos claro e escuro. Oferecer texto equivalente ao indicador e controles por teclado. Reutilizar esse padrão para concentração, exposição cambial, dívida e independência financeira quando os respectivos cálculos estiverem disponíveis. Toda frase deve ser reproduzível sem IA.
+
+**Aceite da demonstração isolada no Mac.** Em Visão geral → Liquidez, testar com valores fictícios em memória. R$ 100 mil líquidos menos R$ 20 mil comprometidos com outra meta deixam R$ 80 mil. A média de despesas essenciais de três meses completos (R$ 38 mil, R$ 40 mil e R$ 42 mil) é R$ 40 mil. Excluir transferências internas e gastos não essenciais. A reserva cobre dois meses. Com a meta de seis meses, o objetivo é R$ 240 mil, faltam R$ 160 mil e o progresso é 33,3%. Trocar para USD com taxa ilustrativa de R$ 5 por dólar preserva os meses e o percentual. Ao reduzir a meta para dois meses a lacuna zera. Fechar descarta escolhas. Estes parâmetros são exemplos do protótipo.
+
+Capturas da tela SwiftUI em teste isolado no Mac com estados iniciais simulados — [BRL](registros/liquidez/brl.png), [USD com cálculo aberto](registros/liquidez/usd.png) e [histórico incompleto](registros/liquidez/missing.png). O aceite com navegação autenticada continua pendente.
+
+**Integração em V2-04/05 após V2-03.** Conciliar disponibilidade imediata e compromissos sem contar a reserva duas vezes. Somar despesas em centavos da moeda de origem e dividir pelo número de meses completos. Arredondar a média positiva uma única vez para cima ao centavo antes de calcular cobertura e meta, para não subestimar o orçamento. R$ 120.000,01 em três meses resulta em R$ 40.000,01 por mês. Dividir o disponível por esse orçamento mensal. Calcular a lacuna como o maior valor entre zero e a meta em dinheiro menos o disponível. Limitar a barra a 100% e preservar os meses efetivos. Com histórico incompleto, média nula ou fonte necessária inválida, explicar a pendência e suspender as conclusões afetadas. Câmbio ausente bloqueia a conversão e preserva o cálculo independente em moeda de origem. Manter a revisão de classificação prevista em Fluxo e reserva. A demonstração não libera o painel real nem o piloto.
+
+### 2.1. Patrimônio e fluxo
+
+O [contrato atual](registros/contrato.md) permite comparação visual com uma PTAX única. O [schema](../../apps/api/prisma/schema.prisma) não garante moeda explícita em NetWorthSnapshot ou Goal. A [série histórica](../../apps/api/src/controllers/analytics.controller.ts) precisa de valores verificáveis por moeda. Proibir deduzir moeda pela preferência de tela ou preencher o passado com a cotação de hoje.
+
+- **Teste M1 parcial para V2-01 e V2-04.** Com subtotal conhecido de R$ 120 e duas posições sem preço, mostrar esse subtotal e as duas ausências. Suspender o patrimônio líquido completo, pesos, variação total e qualquer projeção, alerta ou proposta que dependa deles. Preservar as consultas independentes. Restaurar somente após revalidar a cobertura.
+- Cada saldo, posição, dívida e movimento identifica titular, origem, identificador estável, valor decimal original, moeda, data civil, instante de atualização, validade e versão. Registrar também vínculo com documento, conta e eventual substituição. Comparar fechamentos no mesmo perímetro em America/Sao_Paulo, do fim de D0 ao fim de D1, excluindo D0 dos fluxos.
+- Exibir fontes válidas sobre declaradas, datas e pendências. Exigir critério documentado de validade por fonte. Sem critério, tratar a fonte como pendente. Inclusão de uma conta antiga é mudança de perímetro. Separar da variação econômica e bloquear comparação até reconstruir uma base comum.
+- Patrimônio líquido é a soma dos ativos menos o saldo devedor em aberto. Contar uma única vez caixa de corretora, posições e conta consolidada. Distinguir liquidez de valor de mercado. Não somar uma reserva de meta novamente. Sem confirmação de passivos, apresentar ativos conhecidos e lacuna.
+- Transferência interna e compra de investimento trocam a composição. Pagamento de principal reduz caixa e dívida igualmente. Juros e tarifas são despesas. Compra no cartão gera despesa e passivo uma vez, pagamento da fatura liquida o passivo. Um par ambíguo exige conferência.
+- Fluxo mensal separa realizado, previsto, recorrências, essenciais e discricionários. Mostrar renda líquida, despesas, compromissos restantes e saldo livre sem deduzir novamente uma despesa já paga. Sem dados suficientes, omitir a capacidade de aporte. Atribuir rendimentos, oscilação de mercado, impostos e custos somente com evidência. Toda diferença residual aparece como não conciliada e bloqueia conclusões dependentes.
+
+**Testes de atribuição.** Uma entrada externa de R$ 100, uma despesa de R$ 40 e uma transferência de R$ 10 entre contas próprias aumentam o patrimônio em R$ 60. A transferência aparece no detalhe do fluxo e não altera o total. Se US$ 200 permanecerem constantes e a PTAX variar de 5,00 para 5,50, a alta de R$ 100 deve aparecer integralmente em câmbio e o rendimento deve ser zero.
+
+### 2.2. Câmbio verificável
+
+Para cada moeda de origem, usar saldo líquido inicial e final S0 e S1 e fatores de conversão F0 e F1 para a moeda escolhida. O fator da própria moeda é 1. A proposta para comparação histórica usa a PTAX de venda em BRL por USD de cada fechamento, inversa para USD. Em dia sem publicação prevista, usar a última publicação anterior identificada. Se a taxa esperada faltar, expirar ou for inválida, preservar os valores originais e suspender o consolidado.
+
+**Variação = (S1 − S0) × F1 + S0 × (F1 − F0)**, somada entre moedas. A primeira parcela converte as mudanças dos saldos à taxa final. A segunda isola o câmbio sobre o saldo inicial. Mostrar a convenção na tela. Em conversão entre contas próprias, vincular as duas pernas e separar diferença entre taxa efetiva e referência de tarifas comprovadas. Não apresentar a variação como rentabilidade. Calcular em Decimal, arredondar ao exibir e identificar eventual ajuste de centavos.
+
+| Fonte sintética | Início | Fim |
+|---|---:|---:|
+| Conta em reais | R$ 1.000 | R$ 1.100 |
+| Conta em dólares | US$ 100 | US$ 100 |
+| Dívida em reais | R$ 200 | R$ 200 |
+| PTAX | 5,00 | 5,20 |
+| Líquido em BRL | R$ 1.300 | R$ 1.420 |
+| Líquido em USD | US$ 260,00 | US$ 273,08 |
+
+O extrato contém uma entrada de R$ 150 e uma despesa de R$ 50. Em USD, a mudança dos saldos vale US$ 19,23 e o câmbio sobre os R$ 800 líquidos iniciais vale −US$ 6,15. Retirar a PTAX final deve ocultar ambos os totais finais convertidos. Nenhuma dessas taxas representa custo fiscal ou preço executável.
+
+O primeiro incremento do [contrato de câmbio](registros/contrato.md) permite ao usuário consultar uma data no Mac. Diferenciar a cotação exata de uma publicação anterior. A consulta isolada não substitui a série de fechamentos patrimoniais de V2-01. Para integração com fechamentos, ainda faltam calendário de publicações, política de validade, persistência versionada e conciliação.
+
+### 2.3. Documentos
+
+Seguir a [especificação de importação](registros/importacao.md). Começar por CSV e OFX, depois XLSX, PDF textual, digitalização e fotos PNG/JPEG. A prévia mostra original ao lado da extração, página ou linha, moeda, data, sinal, confiança e motivo de rejeição. Diferenciar recibo de extrato. Um recibo pode comprovar uma compra já registrada.
+
+Processar em ambiente privado, sem executar macros, fórmulas ou instruções do conteúdo. Limitar tamanho e páginas antes da extração. Tratar arquivo protegido, formato inválido, extração indisponível mesmo com HTTP 200, subtotal com desconto e moeda ambígua. Exigir confirmação humana de valores incertos. Conferir contagem, totais por moeda e saldos de abertura e encerramento quando disponíveis. Sem evidência suficiente, manter pendente. Descartar temporários ao cancelar ou sair. Nenhum arquivo segue para a IA.
+
+Na etapa futura de escrita, exigir prévia final, consentimento específico, chave de idempotência por lote e consulta de estado após timeout. A repetição não pode duplicar lançamentos. Registrar o vínculo de origem e prever reversão auditável antes de liberar gravação.
+
+### 2.4. Metas e alertas
+
+O [cálculo atual](../../apps/api/src/controllers/goal.controller.ts) aproxima meses por blocos de 30 dias. Para V2, contar datas civis de aporte futuras até o vencimento inclusive, ajustando dia inexistente para o último dia do mês. Excluir aportes já realizados. Usar a moeda da meta e uma reserva explicitamente vinculada. Sem moeda confirmada, pedir revisão. Uma reserva não financia duas metas simultaneamente.
+
+No cenário nominal sem rendimento, dividir a diferença positiva entre objetivo e reserva pelos aportes restantes. Arredondar para cima ao centavo e ajustar o último aporte. Meta atingida dispensa aporte. Meta vencida ou sem datas úteis mostra a lacuna e oferece rever o prazo. Estender seis para oito aportes de R$ 800 cobre R$ 6.000 com último aporte de R$ 400.
+
+Mostrar separadamente a insuficiência do plano e a capacidade de corrigi-la. Emitir alerta financeiro apenas se a insuficiência persistir em todas as hipóteses válidas, com cobertura completa dos dados necessários. Se a faixa atravessar o objetivo, indicar incerteza. Sem premissas verificáveis para conversão futura, suspender o diagnóstico entre moedas.
+
+Cada alerta traz regra, impacto, período, evidência, incerteza e ação possível. Priorizar pendência de dados antes do alerta dependente. Permitir investigar, simular, adiar até uma data ou dispensar, sem alterar o plano. Identificar por titular, servidor, meta e regra. Reabrir após mudança material documentada ou fim do adiamento. Resolver apenas por nova evidência. Nunca emitir ordem ou fazer transferência.
+
+## 3. Experiência Apple e privacidade
+
+- **Mac primeiro.** Abrir em Revisão, com período e moeda persistindo durante a navegação. A barra lateral reúne Patrimônio, Fluxo, Investimentos, Planejamento e Documentos. Alertas aparecem junto à origem. O copiloto opcional abre no contexto selecionado. Garantir navegação por teclado, VoiceOver, redimensionamento e leitura sem depender de cor. Exibir carga, vazio, falha parcial, horário da última atualização e nova tentativa.
+- **iPad e iPhone.** Preservar B12 nos três destinos. Iniciar as novas telas do iPad somente após aprovação do piloto e oito semanas de uso efetivo no Mac. Contar desde o início do piloto, incluindo as seis semanas se houver uso. Registrar localmente as semanas com uma revisão concluída. Semanas sem uso não contam. Testar lista e detalhe em Split View. Para o iPhone, prever resumo e evidências após o piloto. Manter testes, correções e homologação da consulta 1.2 nos três destinos desde já. Seguir o [plano de conexão privada](registros/conexao-ipad.md). Cada dispositivo autentica na API HTTPS privada, independente do Mac de uso diário, sem portas públicas ou acesso direto ao banco.
+- **Sessão.** Aplicar isolamento por servidor e usuário a arquivos, alertas, simulações, cache e respostas tardias. Testar duas expirações simultâneas com uma renovação, saída offline, troca de usuário e troca de servidor. Exigir zero dados residuais na interface. Ocultar valores no alternador. Dados offline autorizados levam data e validade, sem gerar diagnóstico novo sobre dados vencidos.
+
+## 4. Inteligência e planejamento ampliado
+
+Evoluções condicionadas ao piloto. Patrimônio familiar, Open Finance e ampliações de fluxo continuam sem fase definida e não são pré-requisitos do piloto. Cada etapa exige contrato, exemplos adversos e decisão de liberação própria.
+
+| Frente | Resultado esperado | Limite de aceite |
+|---|---|---|
+| Patrimônio global e familiar | Imóveis, participações privadas, previdência, cripto e exterior com fração de propriedade, dívida, liquidez e data de avaliação | Somar uma propriedade conjunta uma vez. Revogar acesso remove a visão compartilhada. Avaliação vencida suspende o total afetado |
+| Open Finance | Conectar fontes mediante consentimento por instituição, escopo e prazo | Demonstrar revogação, falha parcial e reconciliação com documento manual sem duplicar movimentos |
+| Estratégia e investimentos | Registrar objetivos, horizonte, liquidez e tolerância ao risco. Confirmar alocação alvo e comparar classe, emissor, indexador, moeda, custos, impostos e referência compatível | M1 incompleto mostra subtotal e quantidade sem preço. Bloquear pesos e proposta. Separar moeda de apresentação de exposição econômica |
+| Fluxo e reserva | Identificar assinaturas, despesas atípicas e meses de despesas essenciais cobertos por recursos líquidos | Explicar janela e exclusões, permitir corrigir classificação e suprimir alerta se o histórico for insuficiente |
+| Pesquisa contextual | Simular uma troca de ativos sem executar ordens. Mostrar mudança na concentração por emissor, sobreposição entre posições diretas e fundos, exposição econômica a moedas e efeito na meta | Obter dados genéricos de fonte externa com data e cobertura. Exibir componentes comuns uma só vez na decomposição de cada posição. Se faltarem dados de composição ou premissas da meta, suspender apenas as conclusões afetadas. Não criar catálogo genérico de mercado |
+| Cenários de vida | Reutilizar o motor reversível de V2-05. Validar o cálculo antes da interface mínima de comparação. Comparar aposentadoria, imóvel ou amortização com o plano vigente. Variar inflação, despesas, impostos, câmbio e retorno | Começar com cenários determinísticos. Só admitir Monte Carlo após validar hipóteses, correlações, semente reproduzível e sensibilidade. Exibir intervalos e limites do modelo |
+| Copiloto | Explicar uma parcela ou comparar duas hipóteses com referências aos cálculos | Reproduzir cada número sem IA e recusar explicação sem evidência. Falha do modelo preserva toda a consulta |
+
+### Uma camada de cálculo
+
+O painel, o copiloto e o MCP consultam as mesmas operações determinísticas versionadas. O Dinheiro calcula patrimônio por data, decompõe a variação por período e projeta a meta. Cada resultado financeiro inclui cobertura, datas de referência das fontes, moeda e premissas aplicáveis. Um agente interpreta o resultado pronto. Não delegar à IA soma de lançamentos, classificação de resíduos ou busca por similaridade para determinar valores.
+
+Para testar paridade, fixar universo, versão, período, moeda e premissas. Comparar os valores exatos antes da redução de campos. A saída externa deve coincidir com a transformação autorizada do resultado interno, inclusive na faixa e nas datas. Uma lacuna bloqueante precisa produzir a mesma indisponibilidade nos dois canais.
+
+### Contrato de IA
+
+Manter [regras de IA do PRD 1.2](PRD.md#41-copiloto-financeiro-no-mac) e [piloto sintético](registros/piloto-ia.md). Começar desligado. A pessoa escolhe modo, modelo e provedor. Identificar a rota de cada resposta. Cálculos, conciliação e alertas são determinísticos. O modelo recebe fatos autorizados e só produz explicações. Validar números e referências antes de exibir. Rejeitar afirmações sem suporte e preservar a explicação aritmética.
+
+1. Local exige consentimento e destino privado validado. Testar cotação ausente, resposta inventada e indisponibilidade. Exigir detecção de todas as divergências numéricas da bateria sintética antes de avaliar a nuvem.
+2. Nuvem exige autorização específica por chamada e validação no backend. Mostrar finalidade, destino, modelo, agregados exatos, custo máximo e saldo dos limites diário e mensal. Excluir texto livre, documentos, transações, posições individuais, identificadores e segredos. Alterações invalidam a autorização. Reservar custo em USD atomicamente. Sem preço ou orçamento, bloquear. Timeout não autoriza repetição nem liberação automática.
+3. Híbrido começa localmente. A segunda opinião externa sob pedido passa a ser um uso do MCP opcional na proposta 2.0. Retirar a entrega separada de segunda opinião na nuvem. Preservar o modo Nuvem do PRD 1.2 e seus controles. Sem cliente e destino validados, manter apenas a resposta local no modo híbrido. Cancelar mantém a análise local. Nenhuma falha dispara troca automática de provedor. Histórico apagável guarda somente metadados operacionais e preserva controles de gasto.
+
+### Análise externa com MCP
+
+O titular pode querer discutir a semana no Codex, Claude, Hermes ou Grok Bot. Um único [contrato MCP privado](registros/mcp.md) deve permitir selecionar cliente e finalidade e liberar uma cópia limitada, com prévia e autorização independentes. Na fase 5, a segunda opinião externa cobre somente patrimônio por data e decomposição da variação por período. A comparação de cenários permanece no copiloto interno. Compartilhar cenários exigiria novo contrato. O perfil padrão informa faixas e moeda, com direção para a variação, sem valores exatos. O modo de agregados exatos exige escolha explícita. Desidentificação não garante anonimato. O canal local não controla o destino posterior da conversa.
+
+Para comparar opiniões, o titular pode entregar o mesmo resumo imutável a vários agentes. Exigir uma autorização por agente, com a mesma versão e os mesmos bytes. Alterar moeda, período, perfil ou campos invalida a comparação. A auditoria distingue os destinatários e cada envio aumenta o número de terceiros com acesso.
+
+Incluir uma opção de leitura de lançamentos selecionados por agente, desligada por padrão e separada da comparação entre agentes. Exigir consentimento explícito por entrega e processamento local verificável. Proibir anexos brutos, identificadores de conta e escrita. A nuvem continua limitada aos agregados do PRD 1.2.
+
+| Etapa | Dependência e aceite |
+|---|---|
+| MCP-01 · demonstração isolada | Usar só [dados fixos fictícios](../../apps/mcp-demo/README.md). Conferir descoberta, chamada e recusa de parâmetros por cliente. Distinguir CLI Grok de Grok Bot hospedado |
+| MCP-02 · consentimento sintético no Mac | Na fase 5, após V2-09 e MCP-01, vincular prévia ao cliente e testar revogação, expiração, concorrência e prevenção de reconstrução por diferença entre clientes |
+| MCP-03 · avaliação de uso real | Após MCP-02 e revisão de privacidade, exigir autorização específica, prova de destino e retenção e os controles do contrato. Continuar bloqueado se algum requisito faltar |
+| MCP-04 · leitura opcional de lançamentos | Na fase 5, testar com dados fictícios a autorização independente por agente e a revogação. Dados reais dependem de MCP-03 e aprovação específica de privacidade. Exigir prova de que nenhuma linha sai para a nuvem |
+
+## 5. Parecer independente e decisões editoriais
+
+O parecer revisado de Fable 5.2, encaminhado pelo titular, substitui as recomendações de corte anteriores. Fable atua como consultor externo. A proposta retém a conciliação como prioridade, adota o painel fixo e mantém cenários, pesquisa contextual e MCP opcional na ordem da seção 2.
+
+O titular confirmou a inclusão da leitura opcional por agente, da comparação sobre uma cópia idêntica e do prazo para novas telas do iPad. A confirmação é de escopo. A demonstração usa dados fictícios e a homologação do PRD 1.2 continua nos três destinos.
+
+As referências de produto foram a [plataforma Decade](https://decade.com/platform/features), o [manifesto](https://decade.com/manifesto) e a [documentação MCP](https://decade.com/docs/mcp). A proposta não depende de integração com a Decade.
+
+## 6. Validação e decisão de continuidade
+
+**Antes do piloto**, exigir aprovação integral dos casos V2-01 a 06, incluindo falhas, acessibilidade, isolamento de sessão e restauração após cancelamento. Registrar versão, ambiente, entradas sintéticas, resultado esperado, observado e evidência sanitizada. Revisão independente pelo Codex Sol 6.2 com esforço médio ao final de cada etapa, seguida de reprodução pelo coordenador. Preservar os [bloqueios de B12](registros/aceite-consulta.md).
+
+**Conferir cada fonte e cada parcela da variação separadamente**, além do total por moeda. Exigir igualdade ao centavo após ajustes documentados de arredondamento. Injetar R$ 10 a mais no caixa e R$ 10 a mais na dívida. O teste precisa detectar as duas divergências e reprovar o fechamento mesmo com líquido correto.
+
+**Durante seis semanas consecutivas**, comparar cada fechamento com uma planilha independente produzida a partir dos documentos originais, com o mesmo universo, datas e taxas. Não derivar a planilha da exportação do app. Registrar localmente, com consentimento, sem telemetria externa.
+
+| Medida | Critério proposto |
+|---|---|
+| Exatidão | Seis de seis fechamentos reproduzíveis, diferença absoluta dividida pelo módulo da referência inferior a 0,5% por moeda, zero diferença sem causa. Para referência zero exigir igualdade ao centavo. Reconciliar qualquer diferença antes de avançar |
+| Compreensão | Em pelo menos cinco semanas, identificar variação, principal causa e situação da meta em até cinco minutos sem ajuda |
+| Utilidade | Registrar retorno espontâneo na quarta semana e ao menos uma decisão fundamentada ou simulação relevante no ciclo. Manter o plano é uma decisão válida |
+| Segurança | Zero vazamento, ordem, gravação indevida ou envio externo não autorizado. Uma ocorrência interrompe o piloto |
+
+Se a conciliação falhar, corrigir a origem e repetir o ensaio antes de ampliar escopo. Se os números fecharem e o uso não se sustentar, revisar a pergunta semanal com o titular. O piloto individual avalia utilidade pessoal e não demonstra adoção geral.
+
+**Decisões ainda abertas** incluem fontes e política de validade por classe, homologação da convenção cambial, armazenamento e retenção de documentos, ambiente privado, consentimentos e início do piloto. Até essas decisões, limitar o desenho a exemplos sintéticos. Ficam fora do produto proposto ordens, movimentação de dinheiro, contratação de crédito e transmissão de obrigações fiscais.

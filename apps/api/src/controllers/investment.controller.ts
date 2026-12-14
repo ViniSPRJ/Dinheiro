@@ -36,6 +36,7 @@ const createInvestmentSchema = z.object({
   quantity: z.number().optional(),
   averagePrice: z.number().positive(),
   totalInvested: z.number().positive(),
+  acquisitionCurrency: z.enum(["BRL", "USD"]).optional(),
   accountId: z.string().optional(),
   institution: z.string().max(100).optional(),
   interestRate: z.number().optional(),

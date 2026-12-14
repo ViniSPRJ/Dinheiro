@@ -30,18 +30,51 @@ def extract_text(file_bytes: bytes, content_type: str) -> str:
     return pytesseract.image_to_string(image, lang="por")
 
 
+# Read one complete line at a time. A subtotal, discount or change due
+# must never supply the amount just because it is larger than the total.
 _TOTAL_PATTERN = re.compile(
-    r"(?:total|valor\s*total|valor)\s*[:\-]?\s*r?\$?\s*([\d.,]+)", re.IGNORECASE
+    r"(?:valor\s*total|total|valor(?!\s+(?:recebido|pago|do\s+troco)\b))\b\s*(?::\s*|-\s*(?=R\$|BRL)|-\s+)?(.*)",
+    re.IGNORECASE,
 )
-_DATE_PATTERN = re.compile(r"(\d{2})[/.\-](\d{2})[/.\-](\d{2,4})")
+_DATE_PATTERN = re.compile(r"(?<!\d)(?<!\d[/.\-])(\d{2})[/.\-](\d{2})[/.\-](\d{4}|\d{2})(?!\d|[/.\-]\d)")
+
+
+def _receipt_total(raw_text: str) -> Optional[float]:
+    # The response has no currency field. Do not combine nominal amounts.
+    if re.search(r"\b(?:USD|EUR|GBP)\b|US\s*\$|(?<!R)\$|[€£]", raw_text, re.IGNORECASE):
+        return None
+
+    total = None
+    for line in raw_text.splitlines():
+        match = _TOTAL_PATTERN.fullmatch(line.strip())
+        if not match:
+            continue
+        value = re.sub(r"^(?:R\$|BRL)\s*", "", match.group(1), flags=re.IGNORECASE)
+        candidate = _parse_amount(value)
+        if candidate is None or (total is not None and candidate != total):
+            return None
+        total = candidate
+    return total
 
 
 def _parse_amount(raw: str) -> Optional[float]:
-    cleaned = raw.strip().replace(".", "").replace(",", ".")
-    try:
-        return float(cleaned)
-    except ValueError:
+    # Require an unambiguous decimal separator. A lone 1.234 may be a
+    # thousands group or a recognition error and needs manual confirmation.
+    value = raw.strip()
+    # OCR frequently writes thin, nonbreaking or ordinary spaces between groups.
+    if re.fullmatch(r"[0-9]{1,3}(?:[ \u00a0\u202f\u2009][0-9]{3})+(?:[.,][0-9]{1,2})?", value):
+        value = "".join(value.split())
+    if re.fullmatch(r"[0-9]+", value):
+        normalized = value
+    elif re.fullmatch(r"(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+),[0-9]{1,2}", value):
+        normalized = value.replace(".", "").replace(",", ".")
+    elif re.fullmatch(r"(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)\.[0-9]{1,2}", value):
+        normalized = value.replace(",", "")
+    else:
         return None
+    if len(normalized.split(".")[0]) > 13:
+        return None
+    return float(normalized)
 
 
 def _parse_date(raw_text: str) -> Optional[str]:
@@ -75,11 +108,8 @@ def _parse_merchant(raw_text: str) -> Optional[str]:
 
 def parse_receipt_fields(raw_text: str) -> Dict[str, Any]:
     """Best-effort extraction of amount/date/merchant from OCR'd receipt text."""
-    amounts = [a for a in (_parse_amount(m) for m in _TOTAL_PATTERN.findall(raw_text)) if a is not None]
-    amount = max(amounts) if amounts else None
-
     return {
-        "amount": amount,
+        "amount": _receipt_total(raw_text),
         "date": _parse_date(raw_text),
         "merchant": _parse_merchant(raw_text),
         "raw_text": raw_text,
