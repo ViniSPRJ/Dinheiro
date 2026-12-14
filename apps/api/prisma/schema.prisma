@@ -13,6 +13,7 @@ datasource db {
 // ============ USERS & AUTH ============
 
 model User {
+  bankImports BankImport[]
   id            String    @id @default(cuid())
   email         String    @unique
   emailVerified Boolean   @default(false)
@@ -783,4 +784,16 @@ model PortfolioReviewRun {
 model PortfolioReviewBudget {
   day       DateTime @id @db.Date
   reserved  Int
+}
+
+model BankImport {
+  confirmed   Boolean  @default(true)
+  batchId     String   @id
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  requestHash String
+  rows        Json
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
 }

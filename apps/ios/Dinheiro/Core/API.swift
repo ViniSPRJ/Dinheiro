@@ -40,6 +40,7 @@ actor API {
     private let session: URLSession
     private let transport: Transport
     private var token: String?
+    private(set) var pendingImport: (draft: BankImportDraft, batchId: String)?
     private var started = false
     private var closed = false
     private var revision = 0
@@ -77,6 +78,7 @@ actor API {
 
     private func close() {
         closed = true
+        pendingImport = nil
         token = nil
         refreshing?.cancel()
         refreshing = nil
@@ -100,22 +102,75 @@ actor API {
     }
 
     func get<T: Decodable & Sendable>(_ path: String, page: Int? = nil, query: [URLQueryItem] = []) async throws -> T {
+        try await idempotent(path, page: page, query: query)
+    }
+
+    private func idempotent<T: Decodable & Sendable>(_ path: String, page: Int? = nil,
+        query: [URLQueryItem] = [], body: Data? = nil) async throws -> T {
         guard let current = token, !closed else { throw APIError.expired }
         let initial = revision
         do {
-            return try await request(path, page: page, query: query, bearer: current)
+            return try await request(path, page: page, query: query, body: body, bearer: current)
         } catch APIError.expired {
             try Task.checkCancellation()
             guard !closed else { throw APIError.expired }
             if revision == initial { try await renew(initial) }
             guard !closed, let renewed = token else { throw APIError.expired }
             do {
-                return try await request(path, page: page, query: query, bearer: renewed)
+                return try await request(path, page: page, query: query, body: body, bearer: renewed)
             } catch APIError.expired {
                 await expire()
                 throw APIError.expired
             }
         }
+    }
+
+    func createCheckingAccount(name: String, currency: String, opening: Decimal) async throws -> AccountsDTO.Account {
+        struct NewAccount: Encodable {
+            let name, currency: String
+            let initialBalance: Decimal
+            let onlyIfNoActive = true
+            let type = "CHECKING"
+        }
+        struct Created: Decodable { let account: AccountsDTO.Account }
+        guard let current = token, !closed else { throw APIError.expired }
+        let body = try JSONEncoder().encode(NewAccount(name: name, currency: currency, initialBalance: opening))
+        let created: Created = try await request("accounts", body: body, bearer: current)
+        return created.account
+    }
+
+    // No automatic replay of writes, including after an expired access token.
+    func bankImport(_ draft: BankImportDraft, batchId: String?) async throws -> BankImportResult {
+        struct Confirmation: Encodable { let draft: BankImportDraft; let batchId: String }
+        guard let current = token, !closed else { throw APIError.expired }
+        guard pendingImport == nil else { throw ImportFailure.pending }
+        let encoder = JSONEncoder()
+        if let batchId {
+            let body = try encoder.encode(Confirmation(draft: draft, batchId: batchId))
+            try Task.checkCancellation()
+            pendingImport = (draft, batchId)
+            do {
+                return try await request("transactions/import", body: body, bearer: current)
+            } catch ImportFailure.rejected {
+                pendingImport = nil
+                throw ImportFailure.rejected
+            }
+        }
+        return try await idempotent("transactions/import/preview", body: encoder.encode(draft))
+    }
+
+    enum ImportFailure: Error { case rejected, pending }
+
+    func resolveImport(_ batchId: String) async throws -> BankImportResult {
+        struct Resolution: Encodable { let draft: BankImportDraft; let batchId: String }
+        guard !closed, let pendingImport,
+              pendingImport.batchId == batchId else { throw APIError.expired }
+        let body = try JSONEncoder().encode(Resolution(draft: pendingImport.draft, batchId: batchId))
+        return try await idempotent("transactions/import/resolve", body: body)
+    }
+
+    func acknowledgeImport(_ batchId: String) {
+        if pendingImport?.batchId == batchId { pendingImport = nil }
     }
 
     /// Antes de reexibir dados, validar também a credencial renovável.
@@ -196,6 +251,9 @@ actor API {
         if closed && path != "auth/logout" { throw APIError.expired }
         try Task.checkCancellation()
         guard let http = result.1 as? HTTPURLResponse else { throw APIError.unavailable }
+        if path == "transactions/import", [400, 401, 403, 404, 409].contains(http.statusCode) {
+            throw ImportFailure.rejected
+        }
         switch http.statusCode {
         case 200...299: return result.0
         case 400 where path == "auth/signup": throw APIError.registration

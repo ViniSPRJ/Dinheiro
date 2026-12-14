@@ -1,6 +1,6 @@
 # D08 · Importação segura no Mac e no iPad
 
-**Proposta para revisão após B12 e [D01](escrita.md).** Base `21d54e1`. Esta etapa especifica o fluxo. Nenhum arquivo foi enviado e nenhum lançamento foi criado. A liberação de importação real exige novos cartões conforme o [PRD](../PRD.md).
+**Escopo de teste.** As prévias locais e a importação autenticada V2-02e usam dados fictícios. O envio de linhas para o servidor é opcional. Dados reais permanecem sujeitos ao [PRD](../PRD.md) e ao [contrato de escrita](escrita.md).
 
 ## Capacidades verificadas no código
 
@@ -8,7 +8,7 @@
 |---|---|---|
 | Foto ou PDF de recibo na web | [Formulário](../../../apps/web/src/components/features/TransactionModal.tsx), linhas 180–208 e 242–254. O seletor aceita `image/*` e `application/pdf`. | Selecionar envia o arquivo para extração. Valor, data e estabelecimento podem preencher campos. Salvar é uma ação separada. |
 | Recibo na API | [Rotas](../../../apps/api/src/routes/transaction.routes.ts), linhas 7–17, e [controlador](../../../apps/api/src/controllers/transaction.controller.ts), linhas 508–538. `POST /api/transactions/extract-receipt` autenticado, um campo multipart `file` em memória, até 10 MiB. | A extração não cria transação. A API pode responder HTTP 200 com `available: false`. Manter entrada manual disponível. |
-| CSV e OFX na API | [Controlador](../../../apps/api/src/controllers/transaction.controller.ts), linhas 500–506. `POST /api/transactions/import` responde HTTP 501. | Não interpreta nem grava linhas. |
+| Linhas normalizadas na API | [Controlador](../../../apps/api/src/controllers/bankImport.controller.ts) autenticado. | Prévia, confirmação e recibo V2-02e. |
 | Arquivos no Mac | [Leitor isolado](../../../apps/ios/Dinheiro/Views/LocalStatement.swift) para CSV, OFX XML, XLSX, PDF, PNG e JPEG. | Prévia local sintética V2-02b. |
 
 O [cliente de OCR](../../../apps/api/src/services/receiptService.ts) encaminha identificador do usuário, arquivo e nome ao serviço configurado. O [serviço](../../../apps/ml-service/app/main.py) tenta sugerir categoria e devolve também texto bruto. O [parser](../../../apps/ml-service/app/services/receipt_parser.py) rasteriza o PDF, lê imagens com Pillow e executa Tesseract em português. Procura estabelecimento, data e um total sem divergências entre as linhas reconhecidas. Um extrato de várias linhas ou um PDF com vários recibos exige outro fluxo. O parser da base convertia `12.34` em `1234`. A correção aceita casas decimais com ponto ou vírgula e recusa `1.234` isolado por ambiguidade. Com marcadores USD, US$ ou dólar avulso, inclusive em recibos mistos, a extração deixa o valor em branco enquanto o contrato não transportar a moeda. A correção também trata espaços de agrupamento e rejeita grupos malformados. Os [testes existentes](../../../apps/ml-service/app/services/test_receipt_parser.py) partem de texto, sem comprovar OCR de arquivos reais.
@@ -65,31 +65,16 @@ A escolha inicial é **A identificar**. Selecione **Recibo** para ver o [exemplo
 
 O mapeamento aceita de 3 a 12 colunas, com data textual DD/MM/AAAA ou AAAA-MM-DD, descrição e valor com sinal e duas casas decimais. Também aceita o padrão 1,234.56 e a conta fictícia C em USD. Preserve o identificador quando reconhecido. Use uma conta e uma moeda por arquivo, sem colunas separadas de débito e crédito. No CSV, use UTF-8 e ponto e vírgula, sem aspas. O app descarta a referência ao fechar a prévia. A comparação é local entre dois arquivos e não consulta o histórico do servidor.
 
-Ainda pendentes a seleção de aba e intervalo, mapeamento de outros formatos bancários, vínculo com histórico conciliado e confirmação de escrita no servidor. A validação do seletor com navegação autenticada e acessibilidade permanece pendente.
+## V2-02e · Conciliação autenticada e importação
 
-## Prévia proposta
+Em **Lançamentos → Importação**, abra o primeiro XLSX de V2-02d, mapeie as colunas e selecione **Conciliar com histórico**. Use o extrato inteiro, sem referência local. Se ainda não houver conta ativa em BRL, crie uma conta corrente de teste com saldo inicial 10,00. Essa ação exige confirmação própria e persiste mesmo se fechar a importação. Escolha a conta e indique o código do emissor, por exemplo `banco-a`. Mantenha o código nas próximas importações.
 
-1. Selecionar no app Arquivos ou no Finder. Ler apenas o arquivo escolhido. Validar assinatura, tamanho e formato antes de processar. Exibir o destino e pedir consentimento antes de enviar qualquer conteúdo. O piloto usa apenas exemplos sintéticos locais. Nenhum envio a LLM ou criação automática.
-2. Para imagem ou PDF, distinguir recibo único de extrato. No recibo, revisar visualmente documento, valor, moeda, data e descrição. Bloquear arquivos protegidos, ilegíveis ou com múltiplos totais ambíguos. Para extratos, exigir mapeamento de linhas e reconciliação por período e conta.
-3. Para CSV, confirmar codificação, separador, formato de data, coluna de sinal e casas decimais. Para XLSX, escolher aba e intervalo visíveis e aceitar somente valores literais. Rejeitar fórmulas, macros e referências externas. Para OFX, validar conta, moeda, sinal e identificador bancário `FITID`. Não resolver entidades ou recursos externos.
-4. Validar limites de páginas, pixels, linhas, tamanho descompactado e tempo de processamento antes da liberação. Esses limites ainda precisam de medição. Os 10 MiB observados valem só para o upload de recibo e não limitam a expansão do conteúdo. Sem limites definidos, manter bloqueado.
-5. Exibir linha original, motivo de recusa e resultado normalizado. Aplicar a validação de D01. Exigir conta de destino e moeda de origem BRL ou USD explícita e compatível. Mostrar créditos e débitos por moeda. Não converter a origem com a PTAX de exibição.
-6. Distinguir duplicata comprovada de coincidência provável. No mesmo servidor, usuário e conta, usar identificador estável da origem e verificar conteúdo. Identificador repetido com dados divergentes exige resolução. Sem identificador, comparar conta, moeda, data, quantia com sinal e descrição normalizada apenas para sinalizar revisão. Nunca eliminar automaticamente dois pagamentos semelhantes.
-7. Contabilizar cada linha uma vez. Uma linha inválida ou ambígua fica rejeitada até correção. Entre as válidas, separar repetições comprovadas e aceitar o restante apenas na prévia. Cancelar descarta conteúdo temporário, inclusive ao trocar de sessão. Não registrar arquivo, nome, texto OCR ou dados financeiros em logs.
+Revise as linhas e selecione **Enviar para prévia**. O servidor recebe conta, moeda, origem e de 1 a 200 linhas normalizadas com identificador obrigatório. O arquivo permanece no Mac. Fechar ou editar antes de confirmar não cria lançamentos. Marque a confirmação e clique em **Importar**. Repita com o segundo XLSX. Espere dois movimentos conhecidos, um novo e saldo final de R$ 1.222,00. Repetir o arquivo inteiro deve deixar a confirmação indisponível.
 
-## Ensaio sintético sem upload
+- `POST /api/transactions/import/preview` consulta a conta do usuário e o histórico. Um identificador conhecido com conteúdo divergente bloqueia o lote. Outra linha na mesma conta com data, sinal e valor iguais exige conferência, inclusive em transferências. Esse critério conservador pode bloquear movimentos legítimos. A criação manual também recusa colisões com lançamentos bancários.
+- `POST /api/transactions/import` exige a prévia assinada e o mesmo conteúdo. Sob bloqueio da conta, revalida o histórico, grava os lançamentos novos, atualiza o saldo e emite o recibo na mesma transação. A identidade considera usuário, conta, emissor e identificador de origem. Repetir a confirmação devolve o mesmo recibo.
+- `GET /api/transactions/import/:batchId` lê um recibo do usuário. Em caso de resposta perdida, **Consultar recibo** usa `POST /api/transactions/import/resolve`. Se o lote não foi gravado, a operação registra seu cancelamento sob o mesmo bloqueio e impede confirmação tardia. Se foi gravado, retorna o recibo existente. A pendência fica em memória ao fechar a janela na mesma sessão. Sair ou encerrar o app descarta a referência local. O app nunca repete a confirmação automaticamente.
 
-Exemplo de arquivo CSV com separador de ponto e vírgula e decimal com vírgula. A é uma conta BRL, C é uma conta USD. O segundo arquivo idêntico deve ser reconhecido na mesma prévia simulada.
+Aplicar a migração `20261214000000_bank_import` e regenerar o Prisma Client antes de usar. O [teste de integração](../../../apps/api/src/__tests__/bankImport.integration.test.ts) exige PostgreSQL descartável e `DINHEIRO_IMPORT_DISPOSABLE_DB=true`. Cobre BRL e USD, isolamento, alteração após prévia, concorrência e falha antes ou depois da gravação. No ensaio do cliente Swift com API local isolada, dois XLSX, perda simulada da resposta e consulta do recibo produziram três movimentos e saldo final de R$ 1.222,00.
 
-```csv
-origem;conta;data;descricao;moeda;valor
-a1;A;2026-12-10;Reembolso;BRL;20,00
-a2;C;2026-12-10;Livro;USD;-12,50
-a1;A;2026-12-10;Reembolso;BRL;20,00
-a3;A;2026-02-29;Data invalida;BRL;-5,00
-a4;C;2026-12-10;Moeda divergente;BRL;1,00
-```
-
-Resultado esperado na primeira leitura com origem e identificadores estáveis, sem registros anteriores. **5 linhas = 2 aceitas + 2 rejeitadas + 1 repetida**. Crédito de R$ 20,00 e débito de US$ 12,50. Cancelar deixa zero gravações. Reabrir após cancelar não pode marcar as linhas como importadas.
-
-Antes de liberar envio, exigir prévia autenticada sem mutação, confirmação vinculada ao conteúdo revisado, deduplicação concorrente garantida no servidor e recibo por lote e linha. Uma tentativa repetida precisa retornar o resultado anterior sem alterar saldos novamente. Em resultado incerto, consultar o lote antes de permitir nova ação. Até haver esse contrato, manter o envio desativado.
+Faltam a validação interativa autenticada e de acessibilidade, o tratamento explícito de colisões legítimas, a retomada após encerrar a sessão, a seleção de aba e intervalo e a vinculação de documentos ao histórico. A prévia de recibos continua local.

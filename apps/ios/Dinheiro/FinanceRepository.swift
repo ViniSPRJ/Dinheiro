@@ -25,6 +25,47 @@ struct FinanceRepository: Sendable {
         return result
     }
 
+    func createCheckingAccount(name: String, currency: String, opening: Decimal) async throws {
+        try await validate()
+        let created = try await api.createCheckingAccount(name: name, currency: currency, opening: opening)
+        try await validate()
+        guard created.currency == currency, created.currentBalance.value == opening else { throw APIError.invalidResponse }
+    }
+
+    func previewImport(_ draft: BankImportDraft) async throws -> BankImportResult {
+        try await validate()
+        let result = try await api.bankImport(draft, batchId: nil)
+        try await validate()
+        return result
+    }
+
+    func confirmImport(_ draft: BankImportDraft, batchId: String) async throws -> BankImportResult {
+        try await validate()
+        let result = try await api.bankImport(draft, batchId: batchId)
+        try await validate()
+        return result
+    }
+
+    func pendingImport() async throws -> (draft: BankImportDraft, batchId: String)? {
+        try await validate()
+        let pending = await api.pendingImport
+        try await validate()
+        return pending
+    }
+
+    func acknowledgeImport(_ batchId: String) async {
+        guard (try? await validate()) != nil else { return }
+        await api.acknowledgeImport(batchId)
+    }
+
+    func importReceipt(_ batchId: String) async throws -> BankImportResult {
+        guard batchId.wholeMatch(of: /[a-f0-9]{64}/) != nil else { throw APIError.invalidResponse }
+        try await validate()
+        let receipt = try await api.resolveImport(batchId)
+        try await validate()
+        return receipt
+    }
+
     func quote() async throws -> PTAX { try await read("analytics/ptax") }
     func historicalQuote(on date: Date) async throws -> PTAX? {
         let day = PTAXHistory.key(for: date)

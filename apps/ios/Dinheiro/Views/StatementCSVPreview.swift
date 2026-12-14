@@ -2,9 +2,11 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Demonstração local de prévia CSV com dados fictícios. Não grava, não envia
-/// e não concilia nada: o texto e o resultado existem só enquanto a folha está aberta.
 struct StatementCSVPreview: View {
+    var repository: FinanceRepository? = nil
+    var onImported: @MainActor () -> Void = {}
+    @State private var importing = false
+
     /// Exemplo sintético de docs/apple/registros/importacao.md (cabeçalho + 5 linhas).
     static let sample = """
     origem;conta;data;descricao;moeda;valor
@@ -90,6 +92,14 @@ struct StatementCSVPreview: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
         }
+        .task {
+            if let repository, (try? await repository.pendingImport()) != nil { importing = true }
+        }
+        .sheet(isPresented: $importing) {
+            if let repository {
+                BankImportPanel(repository: repository, report: bank?.statement, onImported: onImported)
+            }
+        }
         .sheet(isPresented: $mapping) {
             if let source = mappingSource {
                 BankMappingPanel(source: source, onApply: { csv in
@@ -134,7 +144,8 @@ struct StatementCSVPreview: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Prévia de documentos e planilhas")
                 .font(.headline)
-            Text("Use apenas dados fictícios. Esta prévia local não cria lançamentos.")
+            Text(repository == nil ? "Prévia local com dados fictícios. Nenhum lançamento será criado."
+                 : "Use uma conta de teste. A conciliação envia as linhas após revisão e só grava com sua confirmação.")
                 .font(.footnote.weight(.semibold))
                 .foregroundColor(.warning)
             Text("CSV e OFX XML até 256 KiB. XLSX com uma aba, PDF de uma página, PNG ou JPEG até 5 MiB. Mapeie 3 a 12 colunas de uma conta. A em BRL ou C em USD.")
@@ -177,6 +188,10 @@ struct StatementCSVPreview: View {
                 review()
             }
             Spacer()
+            if repository != nil, !bundledExample, let bank, bank.currency != nil, reference == nil {
+                Button("Conciliar com histórico…") { importing = true }
+                    .disabled(reading != nil)
+            }
             Button("Fechar") {
                 dismiss()
             }

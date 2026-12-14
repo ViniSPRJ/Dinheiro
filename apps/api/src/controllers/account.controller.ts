@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../utils/prisma.js';
 import { ConflictError, NotFoundError } from '../middleware/errorHandler.js';
@@ -14,6 +15,11 @@ const createAccountSchema = z.object({
 });
 
 const updateAccountSchema = createAccountSchema.partial();
+
+// Serialize operations that can introduce an active account in a currency.
+async function lockDirectory(tx: Prisma.TransactionClient, userId: string) {
+  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
+}
 
 export class AccountController {
   static async getAll(req: Request, res: Response, next: NextFunction) {
@@ -50,20 +56,16 @@ export class AccountController {
   static async create(req: Request, res: Response, next: NextFunction) {
     try {
       const userId = req.userId!;
-      const data = createAccountSchema.parse(req.body);
+      const { onlyIfNoActive, ...data } = createAccountSchema.extend({
+        onlyIfNoActive: z.boolean().optional(),
+      }).parse(req.body);
 
-      const account = await prisma.account.create({
-        data: {
-          userId,
-          name: data.name,
-          type: data.type,
-          institution: data.institution,
-          currency: data.currency,
-          initialBalance: data.initialBalance,
-          currentBalance: data.initialBalance,
-          color: data.color,
-          icon: data.icon,
-        },
+      const account = await prisma.$transaction(async tx => {
+        await lockDirectory(tx, userId);
+        if (onlyIfNoActive && await tx.account.findFirst({
+          where: { userId, currency: data.currency, deletedAt: null, isActive: true, isArchived: false },
+        })) throw new ConflictError('Já existe uma conta ativa nessa moeda.');
+        return tx.account.create({ data: { ...data, userId, currentBalance: data.initialBalance } });
       });
 
       res.status(201).json({
@@ -111,6 +113,7 @@ export class AccountController {
       const data = updateAccountSchema.parse(req.body);
 
       const account = await prisma.$transaction(async tx => {
+        if (data.currency) await lockDirectory(tx, userId);
         // Serialize redenomination with movements referencing this account.
         // The app's display preference never writes to this endpoint.
         const [existing] = await tx.$queryRaw<Array<{ currency: string }>>`
@@ -213,9 +216,9 @@ export class AccountController {
         throw new NotFoundError('Account not found');
       }
 
-      const account = await prisma.account.update({
-        where: { id },
-        data: { isArchived: false },
+      const account = await prisma.$transaction(async tx => {
+        await lockDirectory(tx, userId);
+        return tx.account.update({ where: { id, userId, deletedAt: null }, data: { isArchived: false } });
       });
 
       res.json({

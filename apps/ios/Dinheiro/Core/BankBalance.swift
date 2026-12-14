@@ -39,7 +39,7 @@ struct BankBalance: Equatable, Sendable {
     }
 
     /// Saldo com sinal opcional, vírgula decimal, dois dígitos decimais e até 12 inteiros, sem milhar.
-    private static func amount(_ text: String) -> Decimal? {
+    static func amount(_ text: String) -> Decimal? {
         guard text.wholeMatch(of: /-?[0-9]{1,12},[0-9]{2}/) != nil else { return nil }
         return Decimal(string: text.replacing(",", with: "."))
     }

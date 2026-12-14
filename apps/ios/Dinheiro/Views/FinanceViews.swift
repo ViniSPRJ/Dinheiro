@@ -26,7 +26,7 @@ struct FinanceViews: View {
             }
             #if os(macOS)
             .sheet(isPresented: $reserveDemo) { ReservePreview() }
-            .sheet(isPresented: $csvDemo) { StatementCSVPreview() }
+            .sheet(isPresented: $csvDemo) { StatementCSVPreview(repository: repository, onImported: { revision += 1 }) }
             .sheet(isPresented: $advisorDemo) { AdvisorPreview() }
             #endif
             .toolbar {
