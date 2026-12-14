@@ -3,6 +3,14 @@ import Foundation
 /// Razão de contas. Saldos são assinados por conta, inclusive cartão e dívida.
 /// Não é patrimônio consolidado: os totais são separados por moeda e nunca misturam BRL com USD.
 struct WealthLedger: Decodable, Sendable {
+    // Older servers can still show the ledger but cannot attest to its coverage.
+    let asOf: String?
+    let coverageReady: Bool?
+    let holdings: [Holding]?
+    struct Holding: Identifiable, Decodable, Sendable {
+        let id, name: String
+        let brokerageId: String?
+    }
     let accounts: [Account]
     let totals: [Total]
     let entries: [Entry]

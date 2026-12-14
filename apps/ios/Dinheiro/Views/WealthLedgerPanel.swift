@@ -14,6 +14,8 @@ struct WealthLedgerPanel: View {
     ]
 
     @Environment(\.dismiss) private var dismiss
+    @State private var balances: [String: String] = [:]
+    @State private var showingProof = false
     @State private var phase = Phase.loading
     @State private var purchases: [WealthPurchase] = []
     @State private var pairs: [WealthPair] = []
@@ -78,6 +80,16 @@ struct WealthLedgerPanel: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 20) {
                     notices(ledger)
+                    if ledger.coverageReady == true {
+                        Button("Conferir patrimônio líquido…") { showingProof = true }
+                            .buttonStyle(.borderedProminent)
+                            .sheet(isPresented: $showingProof) {
+                                LedgerProofPanel(ledger: ledger, repository: repository, balances: $balances)
+                            }
+                    } else {
+                        Text("Fechamento indisponível. Verifique a cobertura das fontes e os movimentos pendentes.")
+                            .foregroundColor(.muted)
+                    }
                     section("Totais por moeda") { ForEach(ledger.totals, id: \.currency) { total($0) } }
                     section("Contas") { ForEach(ledger.accounts) { account($0) } }
                     section("Movimentos") { ForEach(ledger.entries) { entry($0, ledger) } }
@@ -164,7 +176,7 @@ struct WealthLedgerPanel: View {
             line("Final", account.closing, c)
             line("Esperado pelos lançamentos", account.expected, c)
             line("Diferença", account.difference, c, alert: true)
-            StatementProof(account: account)
+            StatementProof(account: account, reference: Binding(get: { balances[account.id] ?? "" }, set: { balances[account.id] = $0 }))
         }
     }
 
@@ -194,6 +206,8 @@ struct WealthLedgerPanel: View {
         do {
             let ledger = try await repository.wealthLedger(version: version, pairs: pairs, purchases: purchases)
             try Task.checkCancellation()
+            if version != ledger.version { balances = [:] }
+            version = ledger.version
             phase = .loaded(ledger)
         } catch {
             guard !Task.isCancelled else { return }
@@ -203,13 +217,13 @@ struct WealthLedgerPanel: View {
 }
 private struct StatementProof: View {
     let account: WealthLedger.Account
-    @State private var reference = ""
+    @Binding var reference: String
     var body: some View {
         HStack {
             TextField("Saldo final no extrato", text: $reference, prompt: Text("Extrato · 0,00"))
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 170)
-            if let amount = BankBalance.amount(reference) {
+            if let amount = LedgerProof.amount(reference) {
                 let delta = amount - account.closing.value
                 Text(delta == 0 ? "Confere com o saldo informado" : "Extrato menos sistema · " + Money(delta).formatted(account.currency))
                     .foregroundStyle(delta == 0 ? Color.success : Color.warning)

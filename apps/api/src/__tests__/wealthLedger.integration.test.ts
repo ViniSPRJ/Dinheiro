@@ -23,6 +23,13 @@ it.skipIf(process.env.DINHEIRO_FX_DISPOSABLE_DB !== 'true')('serves an isolated 
     const usd = await makeAccount(user.id, 'Conta USD', 'CHECKING', 'USD', '25.00');
     const card = await makeAccount(user.id, 'Cartão', 'CREDIT_CARD', 'BRL', '0.00');
     const outsider = await makeAccount(other.id, 'Privada', 'CHECKING', 'BRL', '999.00');
+    const getLedger = () => request.get('/analytics/wealth-ledger').set('Authorization', token);
+    expect((await getLedger()).body.data.coverageReady).toBe(true);
+    const hidden = await prisma.account.create({ data: { userId: user.id, name: 'Dívida arquivada',
+      type: 'LOAN', currency: 'BRL', initialBalance: -400, currentBalance: -400, isArchived: true } });
+    expect((await getLedger()).body.data.coverageReady).toBe(false);
+    await prisma.account.update({ where: { id: hidden.id }, data: { isArchived: false } });
+    expect((await getLedger()).body.data.coverageReady).toBe(true);
     const date = new Date('2026-01-02T12:00:00.000Z');
     const debit = await prisma.transaction.create({ data: { userId: user.id, description: 'Pagamento fatura',
       date, type: 'EXPENSE', accountId: brl.id, amount: '10.00' } });

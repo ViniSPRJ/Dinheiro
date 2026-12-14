@@ -19,11 +19,12 @@ type Entry = { id: string; date: string; description: string; currency: string; 
 const stale = () => new ConflictError('O histórico mudou ou o par é incompatível. Recarregue as contas.');
 
 export function wealthLedger(input: {
-  owner: string; day: string; accounts: AccountRow[]; movements: Movement[]; investments: Position[];
+  owner: string; day: string; excludedBalances?: number; accounts: AccountRow[]; movements: Movement[]; investments: Position[];
 }, review?: z.infer<typeof pairing>) {
   const version = createHash('sha256').update(JSON.stringify(input)).digest('hex');
   if (review && review.version !== version) throw stale();
   const issues = new Set<string>();
+  if (input.excludedBalances) issues.add('Há saldo em conta arquivada ou inativa. Confira antes de fechar.');
   const byId = new Map<string, AccountRow>();
   const expected = new Map<string, Prisma.Decimal>();
   for (const account of input.accounts) {
@@ -192,7 +193,19 @@ export function wealthLedger(input: {
       ? p.acquisitionCurrency + ' ' + p.totalInvested.toFixed(2) : 'moeda desconhecida';
     return p.name + ' · custo ' + cost + ' · ' + (account ? account.name : 'sem conta ativa');
   });
+  const futureAcquisition = input.investments.some(p => p.acquisitionDate.toISOString().slice(0, 10) > input.day);
+  const invalidLinkedAccount = input.investments.some(p => p.accountId !== null && p.accountId !== undefined &&
+    (!byId.has(p.accountId) || (p.acquisitionCurrency !== null && p.acquisitionCurrency !== undefined &&
+      byId.get(p.accountId)!.currency !== p.acquisitionCurrency)));
+  if (futureAcquisition) issues.add('Há posições com data de aquisição futura.');
+  if (invalidLinkedAccount) issues.add('Confira a conta vinculada e a moeda de aquisição das posições.');
+  // Missing evidence below can be supplied explicitly in the review sheet.
+  const coverageReady = accounts.length > 0 && issues.size === 0;
   if (positions.length) issues.add('Custos de aquisição não são preços de mercado. Posições fora da soma para evitar dupla contagem.');
   if (!accounts.some(a => a.kind === 'LOAN' || a.kind === 'CREDIT_CARD')) issues.add('Ausência de passivos não confirmada.');
-  return { version, accounts, entries, totals, positions, availablePurchases: [...available.values()], issues: [...issues] };
+  return { version, asOf: input.day, accounts, entries, totals, positions,
+    holdings: input.investments.map(({ id, name, accountId }) => ({
+      id, name, brokerageId: accountId && byId.get(accountId)?.type === 'INVESTMENT' ? accountId : undefined,
+    })), coverageReady,
+    availablePurchases: [...available.values()], issues: [...issues] };
 }

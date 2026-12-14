@@ -14,6 +14,10 @@ export const ledgerReport: RequestHandler = async (req, res, next) => {
         orderBy: { id: 'asc' }, take: 1001,
         select: { id: true, name: true, type: true, currency: true, currentBalance: true, initialBalance: true },
       });
+      const excludedBalances = await tx.account.count({
+        where: { userId, deletedAt: null, currentBalance: { not: 0 },
+          OR: [{ isArchived: true }, { isActive: false }] },
+      });
       const movements = await tx.transaction.findMany({
         where: { userId, deletedAt: null }, take: 10001,
         orderBy: [{ date: 'desc' }, { id: 'asc' }],
@@ -27,7 +31,7 @@ export const ledgerReport: RequestHandler = async (req, res, next) => {
       if (accounts.length > 1000 || movements.length > 10000 || investments.length > 10000) {
         throw new BadRequestError('Histórico excede o limite de conferência.');
       }
-      return { owner: userId, day: brazilDay(), accounts, movements, investments };
+      return { owner: userId, day: brazilDay(), accounts, excludedBalances, movements, investments };
     }, { isolationLevel: 'RepeatableRead' });
     res.set('Cache-Control', 'no-store').json({ status: 'success', data: wealthLedger(snapshot, review) });
   } catch (error) { next(error); }

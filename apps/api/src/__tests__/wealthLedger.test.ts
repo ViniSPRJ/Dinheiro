@@ -111,3 +111,41 @@ it('matches an acquisition at cost only once without treating it as consumption 
   data.investments[0].acquisitionCurrency = 'USD';
   expect(wealthLedger(data).availablePurchases).toHaveLength(0);
 });
+
+it('returns the as-of day and every holding, including a position paired to a purchase', () => {
+  const data = {
+    ...input([account('bank', 'CHECKING', '100', '80')], [movement('buy', 'EXPENSE', '20', { accountId: 'bank' })]),
+    investments: [
+      { id: 'paired', name: 'Cota pareada', accountId: 'bank', acquisitionCurrency: 'BRL', acquisitionDate: date, totalInvested: D('20') },
+      { id: 'unpaired', name: 'Cota sem compra identificada', accountId: null, acquisitionCurrency: 'BRL', acquisitionDate: date, totalInvested: D('5') },
+    ],
+  };
+  const base = wealthLedger(data);
+  const out = wealthLedger(data, { version: base.version, pairs: [], purchases: [{ debitId: 'buy', positionId: 'paired' }] });
+  expect(out).toMatchObject({
+    asOf: data.day,
+    holdings: [{ id: 'paired', name: 'Cota pareada' }, { id: 'unpaired', name: 'Cota sem compra identificada' }],
+    coverageReady: true,
+  });
+});
+
+it('requires accounts, an issue-free ledger, non-future acquisitions, and valid linked accounts for coverage', () => {
+  const noAccounts = wealthLedger(input([], []));
+  expect(noAccounts.coverageReady).toBe(false);
+
+  const issue = wealthLedger(input([account('bank', 'CHECKING', '0', '0.01')], []));
+  expect(issue.coverageReady).toBe(false);
+
+  const base = input([account('bank', 'CHECKING', '0')], []);
+  const future = { ...base, investments: [{ id: 'future', name: 'Futura', accountId: null,
+    acquisitionCurrency: 'BRL', acquisitionDate: new Date('2026-08-01T12:00:00.000Z'), totalInvested: D('1') }] };
+  expect(wealthLedger(future).coverageReady).toBe(false);
+
+  const missingAccount = { ...base, investments: [{ id: 'missing', name: 'Sem conta', accountId: 'deleted',
+    acquisitionCurrency: 'BRL', acquisitionDate: date, totalInvested: D('1') }] };
+  expect(wealthLedger(missingAccount).coverageReady).toBe(false);
+
+  const mismatchedAccount = { ...base, investments: [{ id: 'mismatch', name: 'Moeda divergente', accountId: 'bank',
+    acquisitionCurrency: 'USD', acquisitionDate: date, totalInvested: D('1') }] };
+  expect(wealthLedger(mismatchedAccount).coverageReady).toBe(false);
+});
