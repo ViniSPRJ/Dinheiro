@@ -8,6 +8,13 @@ import AppKit
 struct LoginForm: View {
     private let signIn: @MainActor (URL, String, String) async throws -> Void
 
+    #if os(macOS)
+    private enum Demo: String, Identifiable {
+        case reserve, files, advisor
+        var id: String { rawValue }
+    }
+    @State private var demo: Demo?
+    #endif
     @State private var server = ""
     @State private var email = ""
     @State private var password = ""
@@ -95,6 +102,27 @@ struct LoginForm: View {
             .buttonStyle(.borderedProminent)
             .keyboardShortcut(.defaultAction)
             .disabled(!canSubmit)
+            #if os(macOS)
+            Divider()
+            Text("Explorar sem conta").font(.headline)
+            Text("Use exemplos fictícios neste Mac. Para acessar seus dados, crie sua conta na versão web do Dinheiro e use o mesmo e-mail e senha com a URL da API terminada em /api.")
+                .font(.callout).foregroundStyle(Color.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button("Liquidez") { demo = .reserve }
+                Button("Importação") { demo = .files }
+                Button("Copiloto") { demo = .advisor }
+            }
+            .controlSize(.regular)
+            .disabled(inProgress)
+            .sheet(item: $demo) { selected in
+                switch selected {
+                case .reserve: ReservePreview()
+                case .files: StatementCSVPreview()
+                case .advisor: AdvisorPreview()
+                }
+            }
+            #endif
         }
         .controlSize(.large)
         .environment(\.colorScheme, .dark)
@@ -102,7 +130,12 @@ struct LoginForm: View {
         .padding(24)
         .frame(maxWidth: 420, alignment: .leading)
         .background(Color.surface, in: RoundedRectangle(cornerRadius: 12))
-        .onDisappear(perform: cancel)
+        .onDisappear {
+            cancel()
+            #if os(macOS)
+            demo = nil
+            #endif
+        }
     }
 
     /// Envia uma única vez. Enter repetido ou clique durante o envio são ignorados.
