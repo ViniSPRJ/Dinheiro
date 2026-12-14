@@ -17,6 +17,7 @@ struct LedgerProofPanel: View {
     @State private var quote: PTAX?
     @State private var quoteNote: String?
     @State private var loadingQuote = false
+    @State private var comparing = false
 
 
     private var holdings: [WealthLedger.Holding] { ledger.holdings ?? [] }
@@ -108,6 +109,12 @@ struct LedgerProofPanel: View {
                         LabeledContent("Nativo USD", value: Money(proof.usd).formatted("USD"))
                         if let value = proof.inBRL { LabeledContent("Convertido em BRL", value: Money(value).formatted("BRL")) }
                         if let value = proof.inUSD { LabeledContent("Convertido em USD", value: Money(value).formatted("USD")) }
+                        Button("Simular com fechamento anterior…") { comparing = true }
+                            .sheet(isPresented: $comparing) {
+                                PriorClosingPanel(ledger: ledger, repository: repository, currencies: currencies,
+                                                  included: included, current: ClosingPoint(date: asOf, brl: proof.brl,
+                                                  usd: proof.usd, rate: usableQuote?.rate.value))
+                            }
                     }
                 } else if !gaps.isEmpty {
                     Section("Lacunas") {
