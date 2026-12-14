@@ -1,243 +1,42 @@
-# Dinheiro - Claude Code Context
+# Dinheiro no Claude Code
 
-## Project Overview
+@AGENTS.md
 
-Dinheiro is a Brazilian personal finance management platform with AI-powered categorization, intelligent budgets, and investment tracking.
+As instruções compartilhadas estão em [AGENTS.md](AGENTS.md). O [README](README.md) contém o roteiro de instalação, a inicialização da API e o acesso pelo Mac. Use este guia para localizar o código antes de alterar um fluxo.
 
-## Tech Stack
+## Ao receber uma tarefa
 
-### Frontend (apps/web)
-- React 18 + TypeScript
-- Vite for building
-- TailwindCSS for styling
-- Zustand + React Query for state management
-- React Router for navigation
-- Recharts for data visualization
+- Se estiver como worker, confira o diretório e a branch indicados pelo coordenador. Trabalhe nos arquivos atribuídos e avise sobre dependências que exigiriam mudanças em outra área.
+- Se estiver como revisor, leia o diff e os critérios de aceite. Para cada bloqueador, indique arquivo, linha, impacto e como reproduzir. Declare o que não foi executado.
+- Se estiver como consultor externo, mantenha o papel consultivo. Solicite aos workers as evidências necessárias para o parecer.
 
-### Backend (apps/api)
-- Node.js 20 + Express + TypeScript
-- Prisma ORM with PostgreSQL 15
-- Redis for caching
-- JWT authentication with refresh tokens
-- Zod for validation
+## Mapa de investigação
 
-### ML Service (apps/ml-service)
-- Python 3.11 + FastAPI
-- Scikit-learn for automatic categorization
+| Pergunta | Onde começar |
+| --- | --- |
+| Como o Mac abre uma sessão e bloqueia os dados? | [ContentView](apps/ios/Dinheiro/ContentView.swift), [SessionStore](apps/ios/Dinheiro/SessionStore.swift), [API Swift](apps/ios/Dinheiro/Core/API.swift) e [FinanceRepository](apps/ios/Dinheiro/FinanceRepository.swift) |
+| Como um documento chega à conferência? | [Leitor local](apps/ios/Dinheiro/Views/LocalStatement.swift), [prévia](apps/ios/Dinheiro/Views/StatementCSVPreview.swift), [revisão de recibos](apps/ios/Dinheiro/Core/ReceiptReview.swift) e [rotas de transações](apps/api/src/routes/transaction.routes.ts) |
+| Como reproduzir um fechamento? | [Razão da API](apps/api/src/services/wealthLedger.ts), [validação no app](apps/ios/Dinheiro/Core/WealthLedger.swift), [conferência atual](apps/ios/Dinheiro/Core/LedgerProof.swift) e [decomposição cambial](apps/ios/Dinheiro/Core/ClosingChange.swift) |
+| Onde fica uma tela web? | [Rotas React](apps/web/src/App.tsx), [páginas](apps/web/src/pages), [cliente HTTP](apps/web/src/services/api.ts) e [proxy Vite](apps/web/vite.config.ts) |
+| Onde fica o contrato do banco? | [Schema Prisma](apps/api/prisma/schema.prisma) e [migrações](apps/api/prisma/migrations) |
 
-## Project Structure
+## Alterações de contrato
 
-```
-dinheiro/
-├── apps/
-│   ├── api/                 # Backend Node.js
-│   │   ├── prisma/          # Schema and migrations
-│   │   └── src/
-│   │       ├── controllers/ # Request handlers
-│   │       ├── services/    # Business logic
-│   │       ├── routes/      # Route definitions
-│   │       ├── middleware/  # Express middleware
-│   │       └── config/      # Configuration
-│   │
-│   ├── web/                 # Frontend React
-│   │   └── src/
-│   │       ├── components/  # React components
-│   │       ├── pages/       # Page components
-│   │       ├── hooks/       # Custom hooks
-│   │       ├── services/    # API services
-│   │       └── stores/      # Zustand stores
-│   │
-│   └── ml-service/          # Python ML service
-│
-├── packages/
-│   └── shared/              # Shared types and utilities
-│
-├── infrastructure/          # Terraform/IaC
-└── .github/workflows/       # CI/CD pipelines
-```
+O Express monta os roteadores em [src/index.ts](apps/api/src/index.ts). Confira o prefixo e o método em [routes](apps/api/src/routes), valide a entrada com Zod e mantenha o escopo do titular autenticado nas consultas. Ao mudar uma resposta, atualize os consumidores, os exemplos e os testes de contrato.
 
-## Development Setup
+| Fluxo | Rotas relevantes |
+| --- | --- |
+| Sessão | `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/refresh-token`, `POST /api/auth/logout`, `GET /api/users/me` |
+| Painel e câmbio | `GET /api/analytics/dashboard`, `GET /api/analytics/cash-flow`, `GET /api/analytics/ptax/:start` |
+| Conciliação | `GET /api/analytics/wealth-ledger`, `POST /api/analytics/wealth-ledger/preview` |
+| Lotes bancários | `POST /api/transactions/import/preview`, `POST /api/transactions/import`, `POST /api/transactions/import/resolve`, `GET /api/transactions/import/:batchId` |
 
-### Prerequisites
-- Node.js 20+
-- pnpm 8+
-- Docker and Docker Compose
-- PostgreSQL 15+ (or use Docker)
-- Redis 7+ (or use Docker)
+### Limites do fluxo de recibos
 
-### Quick Start
+O PDF [Digitalizado.pdf](docs/apple/registros/recibos/Digitalizado.pdf) é reconhecido pelo hash dos bytes. A conferência começa com o exemplo em memória. A consulta opcional a `GET /api/analytics/receipt-test-history` exige ambiente de teste, titular explicitamente autorizado e domínio reservado. Se houver recusa, mantenha o erro visível. Não redirecione para o histórico pessoal nem para o serviço de extração remota.
 
-```bash
-# Install dependencies
-pnpm install
+## Validação e retorno
 
-# Start Docker services (PostgreSQL on port 5433, Redis on 6379)
-docker-compose up -d postgres redis
+Ao alterar SwiftUI, execute o esquema Dinheiro. O pacote Swift cobre apenas [Core](apps/ios/Dinheiro/Core). Ao alterar a API, confira a [configuração](apps/api/src/config/index.ts) e os testes com base descartável descritos em [AGENTS.md](AGENTS.md). Para a web Vite, use o filtro `web`. O pacote `dinheiro-web` usa Next.js.
 
-# Copy environment variables
-cp apps/api/.env.example apps/api/.env
-
-# Run migrations
-pnpm db:migrate
-
-# Seed database
-pnpm db:seed
-
-# Start development servers
-pnpm dev
-```
-
-### Available Scripts
-
-```bash
-pnpm dev            # Start all apps in development mode
-pnpm build          # Production build
-pnpm lint           # Run linting
-pnpm test           # Run tests
-
-# Database commands
-pnpm db:generate    # Generate Prisma client
-pnpm db:migrate     # Run migrations
-pnpm db:seed        # Seed database with initial data
-pnpm db:studio      # Open Prisma Studio
-```
-
-## Important Configuration Notes
-
-### Database Port
-PostgreSQL runs on port **5433** (not the default 5432) to avoid conflicts with other local PostgreSQL instances.
-
-### Environment Variables
-Key environment variables in `apps/api/.env`:
-- `DATABASE_URL`: PostgreSQL connection string (port 5433)
-- `REDIS_URL`: Redis connection string
-- `JWT_SECRET`: JWT signing secret (min 32 chars)
-- `JWT_REFRESH_SECRET`: Refresh token secret (min 32 chars)
-- `FRONTEND_URL`: Frontend URL for CORS
-
-## API Endpoints
-
-### Authentication
-- `POST /api/auth/signup` - Register new user
-- `POST /api/auth/login` - Login with email/password
-- `POST /api/auth/refresh` - Refresh access token
-- `POST /api/auth/logout` - Logout user
-- `GET /api/auth/me` - Get current user
-
-### Accounts
-- `GET /api/accounts` - List user accounts
-- `POST /api/accounts` - Create account
-- `GET /api/accounts/:id` - Get account details
-- `PUT /api/accounts/:id` - Update account
-- `DELETE /api/accounts/:id` - Delete account
-
-### Transactions
-- `GET /api/transactions` - List transactions (with filters)
-- `POST /api/transactions` - Create transaction
-- `GET /api/transactions/:id` - Get transaction details
-- `PUT /api/transactions/:id` - Update transaction
-- `DELETE /api/transactions/:id` - Delete transaction
-
-### Categories
-- `GET /api/categories` - List categories (global + user)
-- `POST /api/categories` - Create custom category
-- `PUT /api/categories/:id` - Update category
-- `DELETE /api/categories/:id` - Delete category
-
-### Budgets
-- `GET /api/budgets` - List budgets
-- `POST /api/budgets` - Create budget
-- `GET /api/budgets/:id` - Get budget with progress
-- `PUT /api/budgets/:id` - Update budget
-- `DELETE /api/budgets/:id` - Delete budget
-
-### Investments
-- `GET /api/investments` - List investments
-- `POST /api/investments` - Create investment
-- `GET /api/investments/:id` - Get investment details
-- `PUT /api/investments/:id` - Update investment
-- `DELETE /api/investments/:id` - Delete investment
-
-### Goals
-- `GET /api/goals` - List financial goals
-- `POST /api/goals` - Create goal
-- `GET /api/goals/:id` - Get goal with progress
-- `PUT /api/goals/:id` - Update goal
-- `DELETE /api/goals/:id` - Delete goal
-
-### Dashboard
-- `GET /api/dashboard/summary` - Financial summary
-- `GET /api/dashboard/cash-flow` - Cash flow data
-- `GET /api/dashboard/category-breakdown` - Category breakdown
-- `GET /api/dashboard/net-worth` - Net worth history
-
-## Database Models
-
-The Prisma schema includes 20+ models:
-- **User** - User accounts with preferences
-- **Account** - Financial accounts (checking, savings, credit cards, investments)
-- **Transaction** - Financial transactions
-- **Category** - Transaction categories (global + user-specific)
-- **Budget** - Monthly/yearly budgets per category
-- **Investment** - Investment positions (stocks, FIIs, crypto)
-- **Goal** - Financial goals with progress tracking
-- **RecurringRule** - Recurring transaction rules
-- **Subscription** - Subscription tracking
-- **Tag** - Transaction tags
-- **Notification** - User notifications
-- **NetWorthSnapshot** - Historical net worth data
-
-## Docker Services
-
-```yaml
-# Running containers (docker-compose up -d postgres redis)
-- dinheiro-postgres: PostgreSQL 15 on port 5433
-- dinheiro-redis: Redis 7 on port 6379
-
-# Full stack (docker-compose up)
-- dinheiro-api: API on port 3000
-- dinheiro-web: Web on port 5173
-- dinheiro-ml: ML Service on port 8000
-```
-
-## Testing
-
-```bash
-# Run all tests
-pnpm test
-
-# Run API tests only
-pnpm --filter api test
-
-# Run Web tests only
-pnpm --filter web test
-
-# Run with coverage
-pnpm --filter api test:coverage
-```
-
-## CI/CD
-
-GitHub Actions workflow (`.github/workflows/ci.yml`):
-1. **Lint** - ESLint validation
-2. **Test API** - Backend tests with PostgreSQL service
-3. **Test Web** - Frontend tests
-4. **Build** - Production build (runs after all tests pass)
-
-## Common Development Tasks
-
-### Add a new API endpoint
-1. Create controller in `apps/api/src/controllers/`
-2. Add routes in `apps/api/src/routes/`
-3. Register routes in `apps/api/src/routes/index.ts`
-4. Add validation schemas with Zod
-
-### Add a new page
-1. Create page component in `apps/web/src/pages/`
-2. Add route in `apps/web/src/App.tsx`
-3. Create any necessary hooks in `apps/web/src/hooks/`
-
-### Modify database schema
-1. Edit `apps/api/prisma/schema.prisma`
-2. Run `pnpm db:migrate` (will prompt for migration name)
-3. Update seed if necessary in `apps/api/prisma/seed.ts`
+Retorne um resumo do comportamento observado, os arquivos alterados, os testes executados e qualquer pendência de validação. Preserve o escopo de commit, push e merge definido na tarefa.
