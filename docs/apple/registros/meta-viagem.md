@@ -40,4 +40,12 @@ O vínculo declara a moeda e o dia de aporte. Cada uma das 1 a 100 metas usa uma
 2. Informe o aporte mensal com vírgula e dois decimais. Experimente um prazo futuro em formato AAAA-MM-DD ou mantenha o vencimento cadastrado. Ao simular, o Mac consulta novamente a versão e pede nova conferência se os dados mudaram.
 3. Abra as parcelas por data. Use **Rever hipótese** para testar outro prazo ou valor. Fechar descarta a projeção. Não há alteração do cadastro ou da conta.
 
+## V2-04b · Trajetória autenticada
+
+Abra **Visão geral → Painel semanal → Consultar meta de teste** ou use a mesma consulta em Planejamento. A data de referência e a moeda vêm da resposta autenticada. Os limites mensais são hipóteses temporárias. Deixe ambos vazios para ver a base ou informe mínimo e máximo incluindo o aporte escolhido. O gráfico e a tabela usam os mesmos pontos.
+
+A [segunda leitura](../../../apps/ios/Dinheiro/Core/ReviewedGoal.swift) valida os dois conjuntos de dados, confere a versão, a data civil e os campos da meta selecionada, incluindo o saldo e o vínculo da conta. Se houver alteração, selecione a meta de novo. Uma falha de consulta descarta o resultado. Fechar ou recarregar limpa as hipóteses. Os [testes](../../../apps/ios/Tests/ReviewedGoalTests.swift) incluem mudança de saldo com a mesma versão, troca de moeda, prazo alternativo e faixa incompleta.
+
+No ensaio local de 14/12/2026, com banco descartável, o cliente Swift autenticou um perfil fictício. Com reserva de R$ 400, objetivo de R$ 6.400, sete datas até 30/06/2027 e aporte de R$ 800, a tela exibiu R$ 6.000 na base e de R$ 5.300 a R$ 7.400 para aportes de R$ 700 a R$ 1.000. A mudança do saldo da conta de R$ 900 para R$ 950 invalidou a versão anterior. O segundo perfil recebeu acesso negado. A janela foi renderizada isoladamente com os campos preenchidos pelo ensaio. A navegação completa com VoiceOver segue pendente.
+
 A aprovação dessa prévia não comprova capacidade mensal, conciliação independente da conta ou exclusividade de reservas fora da configuração de teste. O [teste de integração](../../../apps/api/src/__tests__/goalReserve.integration.test.ts) usa `DINHEIRO_FX_DISPOSABLE_DB=true` em PostgreSQL descartável migrado.

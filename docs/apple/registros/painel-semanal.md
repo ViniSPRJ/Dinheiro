@@ -2,6 +2,10 @@
 
 Em **Visão geral → Painel semanal**, a simulação usa [dados fictícios em memória](../../../apps/ios/Dinheiro/Core/WeeklyExample.swift). Fechar descarta as escolhas. O painel não consulta contas pessoais, não busca cotações nem grava fechamentos.
 
+## Meta de teste autenticada
+
+Escolha **Consultar meta de teste** para abrir a [reserva vinculada](meta-viagem.md) em uma janela separada. A consulta exige um perfil sintético autorizado. O período e a moeda do exemplo permanecem selecionados ao voltar. Os valores da consulta não entram no patrimônio, na cobertura ou no alerta da viagem fictícia.
+
 ## Conferência
 
 1. Selecione **7 dias** e **BRL**. Entre 23 e 30 de janeiro de 2026, a conta passa de R$ 680 para R$ 780. A corretora mantém R$ 120 e US$ 100. As taxas ilustrativas passam de 5,00 para 5,20. O total passa de R$ 1.300 para R$ 1.420. A entrada de R$ 150 menos R$ 50 de gastos explica R$ 100. Os outros R$ 20 vêm do câmbio. O rendimento é zero.
