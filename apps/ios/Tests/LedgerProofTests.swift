@@ -129,3 +129,33 @@ private let taxaExata = PTAX(date: asOf, rate: Money(5))
         currencies: currencies, included: [], liabilitiesConfirmed: true, quote: PTAX(date: "2026-06-29", rate: Money(5))))
     #expect(result.inBRL == nil && result.inUSD == nil)
 }
+
+@Test func priorClosingRequiresCompleteMatchingScope() throws {
+    let ledger = try baseLedger()
+    func point(_ accounts: [String: String], _ positions: [String: String], confirmed: Bool = true,
+               date: String = "2026-05-29", quote: PTAX? = nil) -> ClosingPoint? {
+        PriorClosing(date: date, balances: accounts, valuations: positions, confirmed: confirmed)
+            .point(ledger: ledger, currencies: currencies, included: [], quote: quote)
+    }
+    let quote = PTAX(date: "2026-05-29", rate: Money(5))
+    let result = try #require(point(balances, valuations, quote: quote))
+    #expect(result.brl == 850 && result.usd == 100 && result.rate == 5)
+    #expect(point(balances, valuations, quote: taxaExata)?.rate == nil)
+    #expect(point(balances, valuations, confirmed: false) == nil)
+    #expect(point(balances, valuations, date: asOf) == nil)
+    #expect(point(balances, [:]) == nil)
+    #expect(point(balances, ["tesouro": "-1,00"]) == nil)
+    var accounts = balances
+    accounts["divida"] = nil
+    #expect(point(accounts, valuations) == nil)
+    accounts["divida"] = "200,00"
+    #expect(point(accounts, valuations) == nil)
+}
+
+@Test func explicitCentAdjustmentClosesTheBridge() throws {
+    let first = ClosingPoint(date: "2026-06-01", brl: 0, usd: Decimal(string: "0.01")!, rate: 5)
+    let last = ClosingPoint(date: "2026-06-02", brl: 0, usd: Decimal(string: "0.02")!, rate: Decimal(string: "5.5"))
+    let result = try #require(ClosingChange.compare(first, last, currency: "BRL"))
+    #expect(result.adjustment == Decimal(string: "-0.01"))
+    #expect(result.change == result.balance + result.fx + result.adjustment)
+}

@@ -42,3 +42,11 @@ A função `reviewWealth` calcula cobertura e resultados pelos dados declarados.
 Usar `reviewReconciledWealth` para conferir os dois fechamentos contra referências independentes. Cada referência traz date, version e sources com id, owner, kind, currency e amount. Se houver conversão, incluir ptax com data, versão e taxa. A validação confere a data e a taxa, preservando a versão de cada fechamento. A origem independente precisa ser garantida pelo chamador.
 
 A função `reconcileSources` compara os saldos por fonte na moeda original. Uma divergência de caixa e outra de dívida com mesmo valor impedem a comparação mesmo quando o líquido coincide. Falta de confirmação cambial preserva saldos nativos comprovados. Carteira parcial confirmada conserva subtotal e quantidade sem preço. Não inferir causas de movimento a partir desses saldos. Atribuição de gastos, aportes e rendimentos exige os movimentos de V2-03.
+
+## Simulação temporária no Mac
+
+Em Conciliação, escolha “Conferir patrimônio líquido…” e conclua a conferência atual. Em Resultado, abra “Simular com fechamento anterior…”. Escolha a data civil de São Paulo, informe os saldos por conta e as posições de fora da corretora e confirme que as fontes e moedas coincidem. A troca de data limpa os valores. Fechar a simulação descarta a base manual.
+
+O app usa as fontes atuais como modelo. A existência delas na data inicial não foi verificada. Esta simulação não vale como evidência do piloto. Sem PTAX exata para as duas datas, confira os saldos nativos e tente novamente. A política de dias sem publicação depende de calendário verificado.
+
+O teste sintético em Swift reproduz os dois resultados acima e verifica que a mudança de saldo, o efeito cambial e o ajuste de arredondamento somam a variação exibida.
