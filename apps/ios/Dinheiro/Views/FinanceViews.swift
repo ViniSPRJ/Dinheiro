@@ -69,7 +69,7 @@ struct FinanceViews: View {
                             details: InvestmentDetails(dividends: repository.dividends,
                                                        benchmark: repository.benchmark, tax: repository.tax))
         case .planning:
-            PlanningScreen(budgets: repository.budgets, goals: repository.goals)
+            PlanningScreen(budgets: repository.budgets, goals: repository.goals, reserves: repository.goalReserves)
         }
     }
 }
