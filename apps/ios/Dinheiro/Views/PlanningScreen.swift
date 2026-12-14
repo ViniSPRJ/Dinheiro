@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct PlanningScreen: View {
+    #if os(macOS)
+    @State private var simulating = false
+    #endif
     let budgets: @Sendable () async throws -> BudgetDTO
     let goals: @Sendable () async throws -> GoalDTO
     // A preferência de exibição não comprova a moeda de origem.
@@ -16,6 +19,10 @@ struct PlanningScreen: View {
                         budgetRow(budget)
                     }
                 }
+                #if os(macOS)
+                Button("Simular meta de viagem…", systemImage: "chart.xyaxis.line") { simulating = true }
+                    .sheet(isPresented: $simulating) { GoalSimulationPanel() }
+                #endif
                 PlanningSection(title: "Metas", error: "Não foi possível carregar as metas.",
                                 load: goals) { data in
                     if data.goals.isEmpty { Text("Nenhuma meta cadastrada.") }
