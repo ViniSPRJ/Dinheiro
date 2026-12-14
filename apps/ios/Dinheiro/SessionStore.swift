@@ -26,6 +26,16 @@ final class SessionStore: ObservableObject {
     var identity: UUID? { vault.id }
 
     func signIn(_ url: URL, _ email: String, _ password: String) async throws {
+        try await connect(url, email, password, registering: false)
+    }
+
+    #if os(macOS)
+    func signUp(_ url: URL, _ email: String, _ password: String) async throws {
+        try await connect(url, email, password, registering: true)
+    }
+    #endif
+
+    private func connect(_ url: URL, _ email: String, _ password: String, registering: Bool) async throws {
         try Task.checkCancellation()
         guard phase == .signedOut else { throw APIError.expired }
         notice = nil
@@ -34,7 +44,7 @@ final class SessionStore: ObservableObject {
         let api = try API(address: url.absoluteString, transport: transport) { [weak self] in
             await self?.expired(id)
         }
-        try await api.login(email: email, password: password)
+        try await api.login(email: email, password: password, registering: registering)
         guard !Task.isCancelled, current == id else {
             await api.logout()
             throw CancellationError()

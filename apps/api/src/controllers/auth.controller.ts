@@ -84,21 +84,16 @@ export class AuthController {
       // Hash password
       const passwordHash = await bcrypt.hash(password, 12);
 
-      // Create user
-      const user = await prisma.user.create({
-        data: {
-          email: email.toLowerCase(),
-          passwordHash,
-          name,
-        },
+      // Keep the new account and its first session in one transaction.
+      const { user, accessToken, refreshToken } = await prisma.$transaction(async (tx) => {
+        const user = await tx.user.create({
+          data: { email: email.toLowerCase(), passwordHash, name },
+        });
+        const accessToken = generateAccessToken(user.id, user.email);
+        const refreshToken = generateRefreshToken(user.id);
+        await saveRefreshToken(user.id, refreshToken, tx);
+        return { user, accessToken, refreshToken };
       });
-
-      // Generate tokens
-      const accessToken = generateAccessToken(user.id, user.email);
-      const refreshToken = generateRefreshToken(user.id);
-
-      // Save refresh token
-      await saveRefreshToken(user.id, refreshToken);
 
       // Set refresh token as httpOnly cookie
       res.cookie('refreshToken', refreshToken, {
@@ -108,7 +103,7 @@ export class AuthController {
         maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
       });
 
-      logger.info(`User signed up: ${user.email}`);
+      logger.info('User signed up');
 
       res.status(201).json({
         status: 'success',

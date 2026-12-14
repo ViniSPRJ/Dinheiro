@@ -14,7 +14,15 @@ struct ContentView: View {
                 case .signedOut:
                     VStack(spacing: 16) {
                         if let notice = session.notice { Text(notice) }
+                        #if os(macOS)
+                        ScrollView {
+                            LoginForm(signUp: session.signUp, signIn: session.signIn)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .defaultScrollAnchor(.center)
+                        #else
                         LoginForm(signIn: session.signIn)
+                        #endif
                     }
                     .padding()
                 case .locked:

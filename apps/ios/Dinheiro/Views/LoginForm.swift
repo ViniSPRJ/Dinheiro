@@ -6,6 +6,9 @@ import AppKit
 /// Formulário de entrada: endereço do servidor, e-mail e senha.
 /// Não persiste nada. Endereço, e-mail e senha vivem só no estado da view.
 struct LoginForm: View {
+    private let signUp: (@MainActor (URL, String, String) async throws -> Void)?
+    @State private var registering = false
+    @State private var confirmation = ""
     private let signIn: @MainActor (URL, String, String) async throws -> Void
 
     #if os(macOS)
@@ -24,7 +27,9 @@ struct LoginForm: View {
     /// Identificador da tentativa atual. Tarefas antigas só mexem no estado se ainda forem a atual.
     @State private var attempt: UUID?
 
-    init(signIn: @escaping @MainActor (URL, String, String) async throws -> Void) {
+    init(signUp: (@MainActor (URL, String, String) async throws -> Void)? = nil,
+         signIn: @escaping @MainActor (URL, String, String) async throws -> Void) {
+        self.signUp = signUp
         self.signIn = signIn
     }
 
@@ -35,6 +40,7 @@ struct LoginForm: View {
         serverURL != nil
             && !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && !password.isEmpty
+            && (!registering || (password == confirmation && password.count >= 8 && password.utf8.count <= 72))
             && !inProgress
     }
 
@@ -53,13 +59,40 @@ struct LoginForm: View {
             Label("Dinheiro", systemImage: "chart.line.uptrend.xyaxis")
                 .font(.largeTitle.bold())
             #endif
-            Text("Entre com sua conta do Dinheiro.")
+            #if os(macOS)
+            if signUp != nil {
+                Picker("Acesso", selection: $registering) {
+                    Text("Entrar").tag(false)
+                    Text("Criar conta").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .disabled(inProgress)
+                .onChange(of: registering) { _, _ in
+                    password = ""
+                    confirmation = ""
+                    email = ""
+                    message = nil
+                }
+            }
+            #if DEBUG
+            Button("Usar servidor local deste Mac") { server = "http://127.0.0.1:39471/api" }
+                .controlSize(.regular).disabled(inProgress)
+            #endif
+            #endif
+            Text(registering ? "Use outro e-mail para criar uma conta separada neste servidor." : "Entre com sua conta do Dinheiro.")
                 .foregroundStyle(Color.muted)
 
             VStack(alignment: .leading, spacing: 6) {
                 TextField("Servidor", text: $server, prompt: Text(verbatim: "https://servidor/api"))
                     .textFieldStyle(.roundedBorder)
                     .accessibilityLabel("Endereço da API")
+                    .onChange(of: server) { _, _ in
+                        email = ""
+                        password = ""
+                        confirmation = ""
+                        message = nil
+                    }
                     .disabled(inProgress)
                 if serverInvalid {
                     Text(APIError.address.errorDescription ?? "")
@@ -77,10 +110,18 @@ struct LoginForm: View {
 
             SecureField("Senha", text: $password)
                 .textFieldStyle(.roundedBorder)
-                .textContentType(.password)
+                .textContentType(registering ? .newPassword : .password)
                 .accessibilityLabel("Senha")
                 .disabled(inProgress)
                 .onSubmit(submit)
+
+            if registering {
+                SecureField("Confirmar senha", text: $confirmation)
+                    .textFieldStyle(.roundedBorder).textContentType(.newPassword)
+                    .disabled(inProgress).onSubmit(submit)
+                Text(!confirmation.isEmpty && confirmation != password ? "As senhas precisam coincidir." : "Mínimo de 8 caracteres e máximo de 72 bytes.")
+                    .font(.footnote).foregroundStyle(Color.muted)
+            }
 
             if let message {
                 Text(message)
@@ -95,7 +136,7 @@ struct LoginForm: View {
                         ProgressView()
                             .controlSize(.small)
                     }
-                    Text(inProgress ? "Entrando…" : "Entrar")
+                    Text(registering ? (inProgress ? "Criando…" : "Criar conta e entrar") : (inProgress ? "Entrando…" : "Entrar"))
                         .frame(maxWidth: .infinity)
                 }
             }
@@ -105,7 +146,7 @@ struct LoginForm: View {
             #if os(macOS)
             Divider()
             Text("Explorar sem conta").font(.headline)
-            Text("Use exemplos fictícios neste Mac. Para acessar seus dados, crie sua conta na versão web do Dinheiro e use o mesmo e-mail e senha com a URL da API terminada em /api.")
+            Text("Use exemplos fictícios neste Mac, sem enviar dados.")
                 .font(.callout).foregroundStyle(Color.muted)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
@@ -141,6 +182,8 @@ struct LoginForm: View {
     /// Envia uma única vez. Enter repetido ou clique durante o envio são ignorados.
     private func submit() {
         guard canSubmit, let url = serverURL else { return }
+        let action = registering ? signUp : signIn
+        guard let action else { return }
         let typedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
         let typedPassword = password
         let id = UUID()
@@ -151,11 +194,16 @@ struct LoginForm: View {
             do {
                 // Tarefa cancelada antes de começar não chama signIn.
                 try Task.checkCancellation()
-                try await signIn(url, typedEmail, typedPassword)
+                try await action(url, typedEmail, typedPassword)
             } catch {
                 // Cancelamento não é erro para mostrar, e resultado de tentativa antiga é descartado.
                 guard !Task.isCancelled, !(error is CancellationError), attempt == id else { return }
-                message = Self.message(for: error)
+                if registering, let failure = error as? APIError,
+                   failure == .unavailable || failure == .invalidResponse || failure == .expired {
+                    message = "Não foi possível confirmar o cadastro. Tente entrar antes de criar a conta novamente."
+                } else {
+                    message = Self.message(for: error)
+                }
             }
         }
     }
@@ -165,6 +213,7 @@ struct LoginForm: View {
         guard attempt == id else { return }
         // Limpa a senha ao concluir, com sucesso ou não.
         password = ""
+        confirmation = ""
         attempt = nil
         task = nil
     }
@@ -175,6 +224,7 @@ struct LoginForm: View {
         task = nil
         attempt = nil
         password = ""
+        confirmation = ""
     }
 
     /// Mensagem sem credenciais. Erros desconhecidos viram texto genérico.

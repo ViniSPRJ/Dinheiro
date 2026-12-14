@@ -4,11 +4,13 @@ import FoundationNetworking
 #endif
 
 enum APIError: LocalizedError, Equatable {
-    case address, credentials, expired, forbidden, offline, unavailable, invalidResponse
+    case address, accountExists, registration, credentials, expired, forbidden, offline, unavailable, invalidResponse
 
     var errorDescription: String? {
         switch self {
         case .address: return "Use um endereço HTTPS válido terminado em /api."
+        case .accountExists: return "Este e-mail já está cadastrado. Entre com a conta existente ou use outro e-mail."
+        case .registration: return "Confira o e-mail e use uma senha de pelo menos 8 caracteres e até 72 bytes."
         case .credentials: return "Confira seu e-mail e sua senha."
         case .expired: return "Sessão expirada. Saia e entre novamente."
         case .forbidden: return "Acesso negado."
@@ -61,12 +63,13 @@ actor API {
 
     deinit { session.invalidateAndCancel() }
 
-    func login(email: String, password: String) async throws {
+    func login(email: String, password: String, registering: Bool = false) async throws {
+        if registering && (password.count < 8 || password.utf8.count > 72) { throw APIError.registration }
         try Task.checkCancellation()
         guard !started, !closed else { throw APIError.expired }
         started = true
         let body = try JSONEncoder().encode(Login(email: email, password: password))
-        let response: Token = try await request("auth/login", body: body)
+        let response: Token = try await request(registering ? "auth/signup" : "auth/login", body: body)
         guard !closed else { throw APIError.expired }
         guard !response.accessToken.isEmpty else { throw APIError.invalidResponse }
         token = response.accessToken
@@ -195,6 +198,8 @@ actor API {
         guard let http = result.1 as? HTTPURLResponse else { throw APIError.unavailable }
         switch http.statusCode {
         case 200...299: return result.0
+        case 400 where path == "auth/signup": throw APIError.registration
+        case 409 where path == "auth/signup": throw APIError.accountExists
         case 401: throw path == "auth/login" ? APIError.credentials : APIError.expired
         case 403: throw APIError.forbidden
         default: throw APIError.unavailable
