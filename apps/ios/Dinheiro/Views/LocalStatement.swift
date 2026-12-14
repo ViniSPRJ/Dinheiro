@@ -21,6 +21,8 @@ enum LocalStatement: Codable, Sendable {
                   let bytes = try FileHandle.standardInput.read(upToCount: size + 1), bytes.count == size
             else { throw StatementCSV.Problem.size }
             result = try parse(bytes, ext: args[2])
+        } catch let error as StatementOFX.Problem {
+            result = .failure(error.localizedDescription)
         } catch let error as DocumentTextError {
             result = .failure(error.localizedDescription)
         } catch {

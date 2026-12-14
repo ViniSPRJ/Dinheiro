@@ -4,7 +4,18 @@ import Foundation
 /// Perfil sintético fechado de extrato bancário. Sem SGML, atributos, DTD,
 /// entidades, referências externas ou campos opcionais ignorados.
 enum StatementOFX {
-    private enum Problem: Error { case invalid }
+    enum Problem: LocalizedError, Equatable {
+        case invalid, account, transaction, limit
+
+        var errorDescription: String? {
+            switch self {
+            case .invalid: return "Confira a estrutura do OFX XML. Use apenas campos simples, sem entidades."
+            case .account: return "Confira a conta e a moeda do OFX. Use A em BRL ou C em USD."
+            case .transaction: return "Confira data, identificador, descrição e sinal de cada transação OFX."
+            case .limit: return "Use um OFX de até 256 KiB com no máximo 1.000 transações."
+            }
+        }
+    }
 
     // Consome apenas a gramática abaixo, sem abrir um resolvedor XML.
     private struct Reader {
@@ -36,7 +47,8 @@ enum StatementOFX {
     }
 
     static func csv(_ text: String) throws -> String {
-        guard text.utf8.count <= 256 * 1024, !text.unicodeScalars.contains("&"),
+        guard text.utf8.count <= 256 * 1024 else { throw Problem.limit }
+        guard !text.unicodeScalars.contains("&"),
               !text.contains("<!"), !text.utf8.contains(0) else { throw Problem.invalid }
         var reader = Reader(rest: text.hasPrefix("\u{FEFF}") ? text.dropFirst() : text[...])
         _ = reader.take("<?xml version=\"1.0\" encoding=\"UTF-8\"?>")
@@ -47,12 +59,12 @@ enum StatementOFX {
         let account = try reader.field("ACCTID")
         try reader.expect("</BANKACCTFROM>")
         guard (account == "A" && currency == "BRL") || (account == "C" && currency == "USD") else {
-            throw Problem.invalid
+            throw Problem.account
         }
         try reader.expect("<BANKTRANLIST>")
         var lines = ["origem;conta;data;descricao;moeda;valor"]
         while reader.take("<STMTTRN>") {
-            guard lines.count <= 1000 else { throw Problem.invalid }
+            guard lines.count <= 1000 else { throw Problem.limit }
             let type = try reader.field("TRNTYPE")
             let posted = try reader.field("DTPOSTED")
             let amount = try reader.field("TRNAMT")
@@ -64,13 +76,13 @@ enum StatementOFX {
                   amount.wholeMatch(of: /-?[0-9]{1,12}\.[0-9]{2}/) != nil,
                   type == (amount.hasPrefix("-") ? "DEBIT" : "CREDIT"),
                   EntryDraft.isValidDescription(name),
-                  !["=", "+", "-", "@"].contains(where: { name.utf8.starts(with: $0.utf8) }) else {
-                throw Problem.invalid
+                  !["=", "+", "-", "@", "`"].contains(where: { name.utf8.starts(with: $0.utf8) }) else {
+                throw Problem.transaction
             }
             let date = "\(posted.prefix(4))-\(posted.dropFirst(4).prefix(2))-\(posted.suffix(2))"
             let value = amount.replacing(".", with: ",")
             guard EntryDraft.isCivilDate(date),
-                  EntryDraft.parseAmount(value.replacing("-", with: "")) != nil else { throw Problem.invalid }
+                  EntryDraft.parseAmount(value.replacing("-", with: "")) != nil else { throw Problem.transaction }
             lines.append([id, account, date, name, currency, value].joined(separator: ";"))
         }
         try reader.expect("</BANKTRANLIST>")

@@ -30,6 +30,35 @@ private func ofxBank(_ rows: String, account: String = "A", currency: String = "
     #expect(prior.credits.isEmpty)
 }
 
+@Test func ofxCreditoEDebitoNaMesmaConta() throws {
+    let credit = ofxCredit.replacing("20261210", with: "20260210").replacing("a1", with: "f1")
+    let debit = """
+    <STMTTRN><TRNTYPE>DEBIT</TRNTYPE><DTPOSTED>20260211</DTPOSTED>
+    <TRNAMT>-12.50</TRNAMT><FITID>f2</FITID><NAME>Livro</NAME></STMTTRN>
+    """
+    let csv = try StatementOFX.csv(ofxBank(credit + debit))
+    #expect(csv == """
+    origem;conta;data;descricao;moeda;valor
+    f1;A;2026-02-10;Reembolso;BRL;20,00
+    f2;A;2026-02-11;Livro;BRL;-12,50
+    """)
+    let report = try StatementCSV.preview(csv, accounts: ["A": "BRL"])
+    #expect(report.credits == ["BRL": 20])
+    #expect(report.debits == ["BRL": Decimal(125) / 10])
+}
+
+@Test func ofxErrosEspecificos() {
+    #expect(throws: StatementOFX.Problem.account) {
+        try StatementOFX.csv(ofxBank(ofxCredit, account: "C"))
+    }
+    #expect(throws: StatementOFX.Problem.transaction) {
+        try StatementOFX.csv(ofxBank(ofxCredit.replacing("Reembolso", with: "`valor")))
+    }
+    #expect(throws: StatementOFX.Problem.limit) {
+        try StatementOFX.csv(ofxBank(String(repeating: ofxCredit, count: 1001)))
+    }
+}
+
 @Test func ofxDebitoEmDolar() throws {
     let debit = ofxCredit.replacing("CREDIT", with: "DEBIT").replacing("20.00", with: "-12.50")
     let xml = ofxBank(debit, account: "C", currency: "USD")
