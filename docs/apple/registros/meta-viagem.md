@@ -6,7 +6,7 @@ Em **Planejamento → Simular meta de viagem**, o exemplo começa em 31/01/2026 
 
 1. Confira seis aportes até 31/07. A R$ 800 por mês, o saldo chega a R$ 5.200. Faltam R$ 1.200. Entre R$ 700 e R$ 1.000 mensais, a faixa final vai de R$ 4.600 a R$ 6.400. O resultado é incerto. Os limites representam hipóteses informadas, sem estimativa de probabilidade.
 2. Escolha **Tabela**. Compare os saldos e as datas com o gráfico. O dia 31 passa a 28 em fevereiro e volta a 31 em março. Desmarque a comparação para ver só a base.
-3. Escolha **6 × R$ 1.000**. O aporte mensal cobre a lacuna de R$ 6.000 em seis meses. A capacidade de pagar continua desconhecida.
+3. Escolha **6 × R$ 1.000**. O aporte mensal cobre a lacuna de R$ 6.000 em seis meses. A capacidade pessoal permanece desconhecida. No orçamento fictício, o saldo livre de R$ 800 fica abaixo de R$ 1.000.
 4. Escolha **8 × até R$ 800**. Oito parcelas integrais projetam R$ 6.800. Para parar exatamente na meta, bastam sete de R$ 800 e a última de R$ 400 em 30/09. Outra opção matemática é dividir R$ 6.000 em oito parcelas iguais de R$ 750.
 5. Use **Restaurar** ou feche e reabra a simulação. A meta inicial permanece intacta.
 
@@ -15,6 +15,16 @@ Em **Planejamento → Simular meta de viagem**, o exemplo começa em 31/01/2026 
 O [calendário](../../../apps/ios/Dinheiro/Core/GoalSchedule.swift) exclui datas já pagas e aceita até 600 meses de distância. O [motor](../../../apps/ios/Dinheiro/Core/GoalSimulation.swift) espera que a reserva já inclua os valores realizados. Exige uma única meta vinculada à reserva e moedas coincidentes. Arredonda o aporte necessário para cima ao centavo e para quando a lacuna chega a zero.
 
 Os testes de [datas](../../../apps/ios/Tests/GoalScheduleTests.swift) e [projeção](../../../apps/ios/Tests/GoalSimulationTests.swift) cobrem prazos vencidos, reserva compartilhada, ausência de moeda, capacidade desconhecida e ajuste de centavos. O exemplo local funciona sem autenticação adicional e permanece separado do fluxo de teste abaixo. O exemplo não substitui o cálculo atual da API e não emite alertas.
+
+## V2-05c · Orçamento da viagem
+
+Escolha **Orçamento** para comparar os dois planos com o [fluxo previsto do exemplo](../../../apps/ios/Dinheiro/Core/TripBudget.swift). De fevereiro a agosto de 2026, da renda líquida de R$ 5.000 saem R$ 2.800 de despesas essenciais, R$ 500 de discricionárias, R$ 700 de compromissos restantes e R$ 200 de outras reservas. Sobram R$ 800. Em setembro, os compromissos sobem a R$ 1.100 e sobram R$ 400. Cada categoria é distinta. Os R$ 400 iniciais da viagem já integram o saldo da meta.
+
+- Com seis aportes de R$ 800, o orçamento comporta as parcelas, mas faltam R$ 1.200 para a viagem.
+- Com oito aportes de até R$ 800, a última parcela de R$ 400 cabe. No plano uniforme, R$ 750 excedem o saldo livre de setembro. O exemplo não transfere sobras entre meses.
+- Com nove ou dez datas, a projeção continua disponível e a capacidade fica desconhecida. **Restaurar** volta ao gráfico inicial.
+
+O [cálculo](../../../apps/ios/Dinheiro/Core/GoalCashFlow.swift) compara cada parcela com a mesma data e moeda e suspende a análise se faltar cobertura ou houver resíduo. Os [testes da viagem](../../../apps/ios/Tests/TripBudgetTests.swift) exercitam os limites do exemplo. A tabela mostra previsões mensais agregadas. A conciliação de recorrências, despesas realizadas e compromissos de uma conta autenticada continua pendente.
 
 ## V2-05b · Reserva autenticada em ambiente de teste
 
