@@ -7,6 +7,7 @@ struct FinanceViews: View {
     @State private var entryDemo = false
     #if os(macOS)
     @State private var ledgerVisible = false
+    @State private var weeklyDemo = false
     @State private var reserveDemo = false
     @State private var csvDemo = false
     @State private var advisorDemo = false
@@ -27,6 +28,7 @@ struct FinanceViews: View {
             }
             #if os(macOS)
             .sheet(isPresented: $ledgerVisible) { WealthLedgerPanel(repository: repository) }
+            .sheet(isPresented: $weeklyDemo) { WeeklyPanel() }
             .sheet(isPresented: $reserveDemo) { ReservePreview() }
             .sheet(isPresented: $csvDemo) { StatementCSVPreview(repository: repository, onImported: { revision += 1 }) }
             .sheet(isPresented: $advisorDemo) { AdvisorPreview() }
@@ -43,6 +45,7 @@ struct FinanceViews: View {
                     Button("Conciliação", systemImage: "checklist") { ledgerVisible = true }
                 }
                 if section == .overview {
+                    Button("Painel semanal", systemImage: "calendar") { weeklyDemo = true }
                     Button("Liquidez", systemImage: "drop") { reserveDemo = true }
                     Button("Prévia do copiloto", systemImage: "sparkles") { advisorDemo = true }
                 }

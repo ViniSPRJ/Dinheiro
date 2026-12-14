@@ -10,7 +10,7 @@ struct GoalSimulationPanel: View {
     @State private var display = Display.chart
 
     // All dates are anchored at the end of January in this synthetic example.
-    private var example: GoalSimulation {
+    static func trip(months: Int, monthly: Int, showRange: Bool) -> GoalSimulation {
         let end = CivilDate.saoPaulo.date(from: DateComponents(year: 2026, month: months + 2, day: 1))
         let deadline = end.flatMap { CivilDate.saoPaulo.date(byAdding: .day, value: -1, to: $0) }
         return GoalSimulation(goalID: "trip", currency: "BRL", target: 6400,
@@ -20,7 +20,7 @@ struct GoalSimulationPanel: View {
     }
 
     var body: some View {
-        let plan = example
+        let plan = Self.trip(months: months, monthly: monthly, showRange: showRange)
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("Viagem").font(.system(.largeTitle, design: .serif).bold())
