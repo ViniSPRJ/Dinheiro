@@ -1,170 +1,85 @@
-# Dinheiro - Seu Copiloto Financeiro Brasileiro
+# Dinheiro
 
-Uma plataforma de gestao financeira pessoal com categorizacao automatica por IA, orcamentos inteligentes e controle de investimentos.
+O Dinheiro reúne contas, despesas, dívidas e investimentos em BRL e USD. O foco atual é o app nativo para macOS. A API e o cliente web compartilham o mesmo modelo financeiro.
 
-## Stack Tecnologico
+## O que experimentar no Mac
 
-### Frontend
-- **React 18** + TypeScript
-- **Vite** para build
-- **TailwindCSS** para estilizacao
-- **Zustand** + **React Query** para state management
-- **React Router** para navegacao
+| Fluxo | O que conferir |
+| --- | --- |
+| [Importar extratos](docs/apple/registros/importacao.md) | Revise CSV, OFX XML ou XLSX antes de confirmar. Confira linhas novas, duplicadas e conflitantes. A confirmação de um lote válido grava lançamentos na conta de teste. |
+| [Conferir um recibo](docs/apple/registros/recibos/Digitalizado.pdf) | Abra o PDF de exemplo em **Importação**, escolha **Recibo** e depois **Conferir com histórico de exemplo**. Selecione a conta fictícia e compare a compra de R$ 35,50 com o original. Fechar a prévia descarta a conferência. |
+| [Conciliar patrimônio](docs/apple/registros/conciliacao.md) | Confira saldos por conta, transferências, pagamentos, posições e dívidas. Verifique se o saldo da corretora já inclui cada posição. |
+| [Explicar a variação](docs/apple/registros/fechamentos.md) | Simule uma data anterior informada manualmente. Alterne entre BRL e USD para ver o efeito dos saldos, do câmbio e do arredondamento. Sem PTAX válida para as duas datas, a comparação mantém os valores originais. |
 
-### Backend
-- **Node.js 20** + Express + TypeScript
-- **Prisma** ORM
-- **PostgreSQL** 15
-- **Redis** para cache
-- **JWT** para autenticacao
+Use dados sintéticos. O [PRD 2.0](docs/apple/PRD-2.0.md) descreve também o trabalho pendente, incluindo fechamentos históricos verificáveis, painel semanal, metas e alertas. O piloto com dados reais depende de autorização específica e dos critérios de homologação. O [MCP de demonstração](apps/mcp-demo/README.md) só retorna um exemplo fictício.
 
-### ML Service
-- **Python 3.11** + FastAPI
-- **Scikit-learn** para categorizacao automatica
+## Abrir o projeto Apple
 
-## Primeiros Passos
+O projeto usa SwiftUI e tem como destinos mínimos macOS 14 e iOS 17. No Mac, abra o projeto com o Xcode completo, escolha o esquema **Dinheiro**, selecione **My Mac** e execute com **⌘R**.
 
-### Pre-requisitos
-
-- Node.js 20+
-- pnpm 8+
-- Docker e Docker Compose
-- PostgreSQL 15+ (ou usar Docker)
-- Redis 7+ (ou usar Docker)
-
-### Instalacao
-
-1. Clone o repositorio:
-```bash
-git clone https://github.com/seu-usuario/dinheiro.git
-cd dinheiro
+```sh
+open apps/ios/Dinheiro.xcodeproj
 ```
 
-2. Instale as dependencias:
-```bash
-pnpm install
+Para a sessão autenticada, use a URL da API terminada em `/api` e uma conta de teste. Em Debug, o cliente aceita HTTP local, por exemplo `http://127.0.0.1:3000/api`. Em Release, use HTTPS. A entrada automática do ambiente pessoal é uma configuração separada e não acompanha este checkout.
+
+## Executar API e web
+
+Use Node.js 20.6 ou superior com suporte a `--env-file`, pnpm 8.15.0 e uma instância de desenvolvimento do PostgreSQL. O [Compose](docker-compose.yml) usa PostgreSQL 15 na porta 5433 do host e Redis 7 na 6379. Se usar Compose, confira os endereços publicados antes de iniciar os serviços. O arquivo não restringe essas portas ao loopback.
+
+```sh
+git clone https://github.com/ViniSPRJ/Dinheiro.git
+cd Dinheiro
+pnpm install --frozen-lockfile
+test -e apps/api/.env || cp apps/api/.env.example apps/api/.env
 ```
 
-3. Copie as variaveis de ambiente:
-```bash
-cp apps/api/.env.example apps/api/.env
+Edite `apps/api/.env` localmente. Ajuste `DATABASE_URL` para o banco de desenvolvimento e gere valores independentes para `JWT_SECRET` e `JWT_REFRESH_SECRET`, com pelo menos 32 caracteres cada. Confira `FRONTEND_URL` e, se usar Redis, `REDIS_URL`. Consulte a [configuração da API](apps/api/src/config/index.ts). Variáveis já exportadas no terminal podem prevalecer sobre o arquivo.
+
+Com o banco disponível e o destino das migrações conferido, rode a partir da raiz em uma rede de desenvolvimento isolada. O servidor padrão pode escutar em outras interfaces de rede.
+
+```sh
+pnpm db:generate
+pnpm --filter api db:migrate:prod
+(cd apps/api && node --env-file=.env --import tsx src/index.ts)
 ```
 
-4. Inicie os servicos com Docker:
-```bash
-docker-compose up -d postgres redis
+O script `db:migrate:prod` executa `prisma migrate deploy` na base selecionada para aplicar as migrações existentes. Use `pnpm db:migrate` para desenvolver uma nova migração.
+
+Em outro terminal, na raiz do projeto, confira a API e inicie o cliente Vite.
+
+```sh
+curl -fsS http://127.0.0.1:3000/health
+pnpm --filter web dev
 ```
 
-5. Execute as migrations:
-```bash
-pnpm db:migrate
+Abra [localhost:5173](http://localhost:5173). O Vite encaminha `/api` para a porta 3000 por padrão. A resposta de `/health` verifica a disponibilidade do serviço. Confirme o login abrindo **Contas** com o perfil de teste.
+
+## Mapa do repositório
+
+| Diretório | Responsabilidade |
+| --- | --- |
+| [apps/ios](apps/ios) | App Apple, núcleo Swift, testes do núcleo e testes com host Apple |
+| [apps/api](apps/api) | Express, TypeScript, Prisma, migrações e serviços financeiros |
+| [apps/web](apps/web) | Cliente React e Vite usado no roteiro acima |
+| [apps/dinheiro-web](apps/dinheiro-web) | Cliente Next.js separado |
+| [apps/ml-service](apps/ml-service) | Serviço Python de aprendizado de máquina e extração de recibos |
+| [apps/harness](apps/harness/README.md) | Protótipo independente para dados sintéticos. Veja também o [fluxo M1](docs/dinheiro-m1.md) |
+| [docs/apple](docs/apple) | Requisitos, cartões de trabalho e roteiros de verificação |
+
+## Verificação e contribuição
+
+```sh
+pnpm lint
+pnpm --filter web test
+pnpm --filter api test
+pnpm build
+swift test --package-path apps/ios
+xcodebuild -project apps/ios/Dinheiro.xcodeproj -scheme Dinheiro -destination 'platform=macOS' test
 ```
 
-6. Popule o banco com dados iniciais:
-```bash
-pnpm db:seed
-```
+A [CI](.github/workflows/ci.yml) cobre lint, testes da API e da web e build JavaScript/TypeScript. Execute os testes Apple no Mac. O Swift Package cobre apenas o núcleo. Consulte [AGENTS.md](AGENTS.md) para as integrações com banco descartável e [CLAUDE.md](CLAUDE.md) para orientações do Claude Code.
 
-7. Inicie o desenvolvimento:
-```bash
-pnpm dev
-```
+Ao abrir um PR, informe o fluxo alterado, os testes executados e as limitações que permanecem. Use exemplos fictícios nas evidências.
 
-A aplicacao estara disponivel em:
-- Frontend: http://localhost:5173
-- Backend API: http://localhost:3000
-- Prisma Studio: http://localhost:5555 (execute `pnpm db:studio`)
-
-## Scripts Disponiveis
-
-```bash
-# Desenvolvimento
-pnpm dev            # Inicia todos os apps em modo desenvolvimento
-pnpm build          # Build de producao
-pnpm lint           # Verificacao de lint
-pnpm test           # Executa testes
-
-# Database
-pnpm db:generate    # Gera Prisma client
-pnpm db:migrate     # Executa migrations
-pnpm db:seed        # Popula banco com dados iniciais
-pnpm db:studio      # Abre Prisma Studio
-
-# Docker
-docker-compose up -d              # Inicia todos os servicos
-docker-compose up -d postgres redis  # Apenas banco e cache
-docker-compose down               # Para todos os servicos
-```
-
-## Estrutura do Projeto
-
-```
-dinheiro/
-├── apps/
-│   ├── api/                 # Backend Node.js
-│   │   ├── prisma/          # Schema e migrations
-│   │   └── src/
-│   │       ├── controllers/ # Request handlers
-│   │       ├── services/    # Business logic
-│   │       ├── routes/      # Route definitions
-│   │       ├── middleware/  # Express middleware
-│   │       ├── utils/       # Utilities
-│   │       └── config/      # Configuration
-│   │
-│   ├── web/                 # Frontend React
-│   │   └── src/
-│   │       ├── components/  # React components
-│   │       ├── pages/       # Page components
-│   │       ├── hooks/       # Custom hooks
-│   │       ├── services/    # API services
-│   │       ├── stores/      # State management
-│   │       └── styles/      # Global styles
-│   │
-│   └── ml-service/          # Python ML service
-│       └── app/
-│           ├── models/      # ML models
-│           └── services/    # ML logic
-│
-├── packages/
-│   └── shared/              # Shared types and utilities
-│
-├── infrastructure/          # Terraform/IaC
-├── .github/workflows/       # CI/CD pipelines
-├── docker-compose.yml       # Docker services
-└── README.md
-```
-
-## Features
-
-### MVP (Sprint 1-3)
-- [x] Autenticacao (Email/Senha, Google, Apple)
-- [x] Gestao de Contas
-- [x] Gestao de Transacoes
-- [x] Categorizacao automatica com IA
-- [x] Orcamentos com sugestoes inteligentes
-- [x] Dashboard com visao geral
-- [x] Investimentos (acoes, FIIs, crypto)
-- [x] Metas de economia
-- [x] PWA (instalavel, offline basico)
-
-### Futuro
-- [ ] Open Finance (sincronizacao com bancos)
-- [ ] Tier Premium
-- [ ] App mobile nativo (iOS/Android)
-- [ ] Multi-usuario (contas compartilhadas)
-
-## Contribuindo
-
-1. Fork o projeto
-2. Crie sua branch (`git checkout -b feature/AmazingFeature`)
-3. Commit suas mudancas (`git commit -m 'Add some AmazingFeature'`)
-4. Push para a branch (`git push origin feature/AmazingFeature`)
-5. Abra um Pull Request
-
-## Licenca
-
-Este projeto esta sob a licenca MIT. Veja o arquivo [LICENSE](LICENSE) para mais detalhes.
-
----
-
-**Dinheiro** - Seu copiloto financeiro brasileiro 🚀
+[Licença MIT](LICENSE)

@@ -54,7 +54,7 @@ CSV e OFX têm teto de 256 KiB. Tabelas convergem para a validação CSV e exibe
 
 Em **Importação → Abrir arquivo**, selecione o [PDF digitalizado fictício](recibos/Digitalizado.pdf). O leitor isolado renderiza uma imagem de até 1.800 pixels no maior lado e mostra o texto ao lado. Para PDF, tenta primeiro a camada textual. Se ela estiver vazia, usa Vision na imagem, como em fotos. Use **Ampliar** para conferir o original. PDFs com texto parcial ou invisível podem divergir da imagem. Uma leitura correta do total não garante que o OCR preservou as linhas e colunas.
 
-A escolha inicial é **A identificar**. Selecione **Recibo** para ver o [exemplo de conferência](recibos/conferencia.png). A sugestão exige a linha “Recibo fictício” no texto e um único TOTAL com moeda explícita e duas casas decimais. O marcador serve para demonstração e não comprova a origem do documento. No exemplo, o total impresso é R$ 35,50 após o desconto de R$ 4,50. O app lê a linha de total sem somar os itens. Rótulos concorrentes, incompatibilidade de moedas reconhecidas e ausência de valor claro deixam a sugestão pendente. Escolher **Extrato** suprime a sugestão. Não há vinculação ou gravação de lançamentos.
+A escolha inicial é **A identificar**. Selecione **Recibo** para ver o [exemplo de conferência](recibos/conferencia.png). A sugestão exige a linha “Recibo fictício” no texto e um único TOTAL com moeda explícita e duas casas decimais. O marcador serve para demonstração e não comprova a origem do documento. No exemplo, o total impresso é R$ 35,50 após o desconto de R$ 4,50. O app lê a linha de total sem somar os itens. Rótulos concorrentes, incompatibilidade de moedas reconhecidas e ausência de valor claro deixam a sugestão pendente. Escolher **Extrato** suprime a sugestão. A sugestão por si só não vincula nem grava lançamentos.
 
 ## V2-02d · Planilhas bancárias e conferência de saldos no Mac
 
@@ -77,4 +77,14 @@ Revise as linhas e selecione **Enviar para prévia**. O servidor recebe conta, m
 
 Aplicar a migração `20261214000000_bank_import` e regenerar o Prisma Client antes de usar. O [teste de integração](../../../apps/api/src/__tests__/bankImport.integration.test.ts) exige PostgreSQL descartável e `DINHEIRO_IMPORT_DISPOSABLE_DB=true`. Cobre BRL e USD, isolamento, alteração após prévia, concorrência e falha antes ou depois da gravação. No ensaio do cliente Swift com API local isolada, dois XLSX, perda simulada da resposta e consulta do recibo produziram três movimentos e saldo final de R$ 1.222,00.
 
-Faltam a validação interativa autenticada e de acessibilidade, o tratamento explícito de colisões legítimas, a retomada após encerrar a sessão, a seleção de aba e intervalo e a vinculação de documentos ao histórico. A prévia de recibos continua local.
+Faltam a validação interativa autenticada e de acessibilidade, o tratamento explícito de colisões legítimas, a retomada após encerrar a sessão, a seleção de aba e intervalo e a vinculação persistente de documentos ao histórico. A prévia de recibos continua local.
+
+## V2-02f · Conferência de recibo no Mac
+
+Abra [Digitalizado.pdf](recibos/Digitalizado.pdf) em Importação e selecione **Recibo → Conferir com histórico de exemplo**. O leitor verifica o SHA-256 dos bytes originais. Uma cópia alterada ou outro arquivo com o mesmo texto não habilita a conferência.
+
+1. Confira na página 1 a data de 13/12/2026 e o total de R$ 35,50 após o desconto. A prévia deixa a data para digitação quando há mais de uma data com barras ou o dia pode ser confundido com o mês.
+2. Escolha **Conta de exemplo**. Altere para 35,51 e verifique que o candidato desaparece. Restaure 35,50 e confira a descrição da papelaria. Apenas uma saída ou compra no cartão pode ser selecionada. Transferências, juros, pendências e correspondências múltiplas impedem a confirmação.
+3. Marque a conferência e clique em **Conferir este lançamento**. O app volta a verificar a versão e o candidato. Desfaça a conferência ou feche a folha. Ao reabrir, nenhuma seleção deve permanecer.
+
+O exemplo local funciona em memória. Em uma sessão de teste, a opção **Usar perfil de teste autorizado** consulta apenas `GET /api/analytics/receipt-test-history`. A API exige autenticação, ambiente `test`, titular fixado por `DINHEIRO_RECEIPT_TEST_USER_ID` e e-mail no domínio reservado `example.invalid`. Use somente uma base sintética. Sem autorização não há consulta alternativa ao razão pessoal. A rota recebe apenas a requisição de leitura, sem o arquivo, OCR ou filtros. Fechar a folha descarta o resultado. O vínculo persistente e a homologação com documentos reais continuam fora do piloto.

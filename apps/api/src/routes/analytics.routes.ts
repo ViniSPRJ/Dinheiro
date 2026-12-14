@@ -9,6 +9,16 @@ const router = Router();
 // All routes require authentication
 router.use(authMiddleware);
 router.get('/wealth-ledger', ledgerReport);
+// Test-only receipt review. Never fall back to the personal ledger.
+router.get("/receipt-test-history", (req, res, next) => {
+  if (process.env.NODE_ENV !== "test" || !req.userId ||
+      req.userId !== process.env.DINHEIRO_RECEIPT_TEST_USER_ID ||
+      !req.user?.email.endsWith("@example.invalid")) {
+    res.sendStatus(403);
+    return;
+  }
+  next();
+}, ledgerReport);
 router.post('/wealth-ledger/preview', ledgerReport);
 router.get("/ptax", quote);
 router.get(["/ptax/:start", "/ptax/:start/:end"], quoteHistory);
