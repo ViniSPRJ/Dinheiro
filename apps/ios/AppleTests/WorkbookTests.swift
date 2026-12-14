@@ -4,6 +4,14 @@ import Testing
 import zlib
 @testable import Dinheiro
 
+@MainActor @Test func bankPanelHonorsNamedIDs() {
+    for id in ["A", "C", "BRL", "USD", "D"] {
+        let source = "Data;Descrição;Valor;ID\n01/12/2026;Livro;10,00;\(id)"
+        #expect(!BankMappingPanel.hasUnsupportedColumns(source))
+    }
+    #expect(BankMappingPanel.hasUnsupportedColumns("Data;Descrição;Valor;Conta\n01/12/2026;Livro;10,00;A"))
+}
+
 // ZIP sem compressão, em memória. As variações de XML mantêm CRCs válidos.
 private func storedWorkbook(_ parts: [(String, String)]) -> Data {
     func word(_ value: Int) -> Data {
@@ -33,7 +41,7 @@ private func storedWorkbook(_ parts: [(String, String)]) -> Data {
     return archive
 }
 
-private func workbookFixture(state: String = "visible", formula: String = "", rowAttributes: String = "") -> Data {
+private func workbookFixture(state: String = "visible", formula: String = "", rowAttributes: String = "", banking: Bool = false) -> Data {
     let main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
     let rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
     let package = "http://schemas.openxmlformats.org/package/2006/relationships"
@@ -42,8 +50,8 @@ private func workbookFixture(state: String = "visible", formula: String = "", ro
             #"<c r="\#(column)\#(row)" t="inlineStr"><is><t>\#(value)</t></is></c>"#
         }.joined()
     }
-    let header = cells(["origem", "conta", "data", "descricao", "moeda", "valor"], row: 1)
-    let entry = cells(["a2", "C", "2026-12-10", "Livro", "USD"], row: 2)
+    let header = banking ? cells(["Histórico", "Data", "ID", "Valor"], row: 1) : cells(["origem", "conta", "data", "descricao", "moeda", "valor"], row: 1)
+    let entry = banking ? cells(["Livro", "10/12/2026", "a2"], row: 2) : cells(["a2", "C", "2026-12-10", "Livro", "USD"], row: 2)
     return storedWorkbook([
         ("[Content_Types].xml", """
         <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
@@ -70,14 +78,23 @@ private func workbookFixture(state: String = "visible", formula: String = "", ro
         """),
         ("xl/worksheets/sheet1.xml", """
         <worksheet xmlns="\(main)">
-          <dimension ref="A1:F2"/>
+          <dimension ref="A1:\(banking ? "D" : "F")2"/>
           <sheetData>
             <row r="1">\(header)</row>
-            <row r="2"\(rowAttributes)>\(entry)<c r="F2" t="n">\(formula)<v>-12.5</v></c></row>
+            <row r="2"\(rowAttributes)>\(entry)<c r="\(banking ? "D" : "F")2" t="n">\(formula)<v>-12.5</v></c></row>
           </sheetData>
         </worksheet>
         """)
     ])
+}
+
+@Test func workbookBankingMapsFourColumns() throws {
+    let raw = try StatementWorkbook.csv(workbookFixture(banking: true))
+    #expect(raw == "Histórico;Data;ID;Valor\nLivro;10/12/2026;a2;-12,50")
+    var mapping = BankMapping.suggested(["Histórico", "Data", "ID", "Valor"])
+    mapping.account = "A"
+    let csv = try mapping.convert(raw)
+    #expect(csv.hasSuffix("a2;A;2026-12-10;Livro;BRL;-12,50"))
 }
 
 @Test func workbookConvertsNumericDebitToStatement() throws {

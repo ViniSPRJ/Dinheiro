@@ -38,7 +38,7 @@ enum LocalStatement: Codable, Sendable {
         } catch let error as DocumentTextError {
             result = .failure(error.localizedDescription)
         } catch {
-            result = .failure("Use CSV UTF-8, OFX XML ou XLSX com uma aba visível, seis colunas e sem fórmulas.")
+            result = .failure("Use CSV UTF-8, OFX XML ou XLSX com uma aba visível, 3 a 12 colunas e sem fórmulas.")
         }
         guard let encoded = try? JSONEncoder().encode(result) else { exit(1) }
         FileHandle.standardOutput.write(encoded)
@@ -151,7 +151,10 @@ enum LocalStatement: Codable, Sendable {
             return .table(try ext == "csv" ? raw : StatementOFX.csv(raw), ext.uppercased())
         case "xlsx":
             let csv = try StatementWorkbook.csv(data)
-            return .table(csv, "XLSX · aba única · A1:F" + String(csv.split(separator: "\n").count))
+            let rows = csv.split(separator: "\n")
+            let width = rows[0].split(separator: ";", omittingEmptySubsequences: false).count
+            let last = Array("ABCDEFGHIJKL")[width - 1]
+            return .table(csv, "XLSX · aba única · A1:\(last)\(rows.count)")
         case "pdf", "png", "jpg", "jpeg":
             let png = try DocumentRaster.png(data, extension: ext)
             if ext == "pdf" {

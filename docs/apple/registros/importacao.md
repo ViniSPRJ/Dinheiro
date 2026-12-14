@@ -42,9 +42,9 @@ Em **Explorar sem conta → Importação** ou **Lançamentos → Importação**,
 
 | Perfil aceito | Conferência |
 |---|---|
-| CSV UTF-8 | Mesmo esquema da seção anterior. Editar e rever os totais por moeda. |
+| CSV UTF-8 | Esquema da seção anterior ou mapeamento V2-02d. Editar e rever os totais por moeda. |
 | OFX XML restrito | Um extrato de conta A/BRL ou C/USD. Somente CREDIT e DEBIT com sinal compatível, DTPOSTED de oito dígitos, TRNAMT com dois decimais, FITID e NAME. [Exemplo](../../../apps/ios/AppleTests/StatementOFXTests.swift). Sem SGML. |
-| XLSX | Uma única aba visível com colunas A a F e datas ISO textuais. Células de texto simples ou quantia numérica. Arquivo até 5 MiB, até 40 entradas ZIP e 4 MiB expandidos. Recusar fórmulas de célula, macros, referências externas, abas ou linhas ocultas e formatos fora deste perfil. |
+| XLSX | Uma única aba visível com 3 a 12 colunas contíguas desde A e datas textuais. Células de texto simples ou quantia numérica. Arquivo até 5 MiB, até 40 entradas ZIP e 4 MiB expandidos. Recusar fórmulas de célula, macros, referências externas, abas ou linhas ocultas e formatos fora deste perfil. |
 | PDF | Uma página sem criptografia, até 5 MiB. A partir de V2-02c, a ausência de texto selecionável aciona OCR local. |
 | PNG e JPEG | Uma imagem, até 5 MiB e 20 milhões de pixels. OCR local com Vision. |
 
@@ -55,6 +55,15 @@ CSV e OFX têm teto de 256 KiB. Tabelas convergem para a validação CSV e exibe
 Em **Importação → Abrir arquivo**, selecione o [PDF digitalizado fictício](recibos/Digitalizado.pdf). O leitor isolado renderiza uma imagem de até 1.800 pixels no maior lado e mostra o texto ao lado. Para PDF, tenta primeiro a camada textual. Se ela estiver vazia, usa Vision na imagem, como em fotos. Use **Ampliar** para conferir o original. PDFs com texto parcial ou invisível podem divergir da imagem. Uma leitura correta do total não garante que o OCR preservou as linhas e colunas.
 
 A escolha inicial é **A identificar**. Selecione **Recibo** para ver o [exemplo de conferência](recibos/conferencia.png). A sugestão exige a linha “Recibo fictício” no texto e um único TOTAL com moeda explícita e duas casas decimais. O marcador serve para demonstração e não comprova a origem do documento. No exemplo, o total impresso é R$ 35,50 após o desconto de R$ 4,50. O app lê a linha de total sem somar os itens. Rótulos concorrentes, incompatibilidade de moedas reconhecidas e ausência de valor claro deixam a sugestão pendente. Escolher **Extrato** suprime a sugestão. Não há vinculação ou gravação de lançamentos.
+
+## V2-02d · Planilhas bancárias e conferência de saldos no Mac
+
+1. Em **Importação → Abrir arquivo**, abra a referência fictícia em [XLSX](planilhas/01%20-%20Referência.xlsx) ou [CSV](planilhas/01%20-%20Referência.csv).
+2. Confira o [mapeamento](planilhas/mapeamento.png). Selecione **A · BRL**, datas DD/MM/AAAA e valores 1.234,56. Prepare a prévia e escolha **Usar como referência**.
+3. Abra o segundo extrato em [XLSX](planilhas/02%20-%20Extrato.xlsx) ou [CSV](planilhas/02%20-%20Extrato.csv). Repita o mapeamento e confirme a mesma origem e conta. Salário e Livro já constam na referência. Só Café entra como débito novo de R$ 10,00.
+4. Em **Conferir saldos**, informe 10,00 e 1222,00. O [saldo calculado](planilhas/saldos.png) inclui o extrato inteiro, com R$ 1.234,50 de crédito e R$ 22,50 de débitos. Troque o final para 1221,99 para ver uma diferença de −R$ 0,01. O saldo pode fechar mesmo com conflitos de identificador entre os arquivos. Revise cada pendência separadamente.
+
+O mapeamento aceita de 3 a 12 colunas, com data textual DD/MM/AAAA ou AAAA-MM-DD, descrição e valor com sinal e duas casas decimais. Também aceita o padrão 1,234.56 e a conta fictícia C em USD. Preserve o identificador quando reconhecido. Use uma conta e uma moeda por arquivo, sem colunas separadas de débito e crédito. No CSV, use UTF-8 e ponto e vírgula, sem aspas. O app descarta a referência ao fechar a prévia. A comparação é local entre dois arquivos e não consulta o histórico do servidor.
 
 Ainda pendentes a seleção de aba e intervalo, mapeamento de outros formatos bancários, vínculo com histórico conciliado e confirmação de escrita no servidor. A validação do seletor com navegação autenticada e acessibilidade permanece pendente.
 

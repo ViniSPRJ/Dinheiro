@@ -19,6 +19,11 @@ struct StatementCSVPreview: View {
     origem;conta;data;descricao;moeda;valor
     a1;A;2026-12-10;Reembolso;BRL;20,00
     """
+    @State private var mappingSource: String?
+    @State private var mapping = false
+    @State private var reference: String?
+    @State private var confirmedOrigin = false
+    @State private var revision = UUID()
     @State private var picking = false
     @State private var reading: Task<Void, Never>?
     @State private var document: LocalStatement.Document?
@@ -29,7 +34,9 @@ struct StatementCSVPreview: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var text = StatementCSVPreview.sample
-    @State private var report: StatementCSV.Report?
+    @State private var bank: BankReview?
+    @State private var sampleReport: StatementCSV.Report?
+    private var report: StatementCSV.Report? { bank?.additions ?? sampleReport }
     @State private var formatMessage: String?
 
     var body: some View {
@@ -40,18 +47,59 @@ struct StatementCSVPreview: View {
                     .disabled(reading != nil)
                 if reading != nil { ProgressView().controlSize(.small) }
                 Text(origin).foregroundStyle(.secondary)
+                Spacer()
+                if mappingSource != nil {
+                    Button("Mapear colunas") { mapping = true }
+                }
             }
             if let document {
                 DocumentReview(preview: document)
                 actions
             } else {
                 editor.disabled(reading != nil)
-                Toggle("Comparar com reembolso anterior fictício de R$ 20,00 na conta A", isOn: $comparePrevious)
-                    .disabled(!bundledExample)
-                    .onChange(of: comparePrevious) { _, _ in if !text.isEmpty { review() } }
+                if bundledExample {
+                    Toggle("Comparar com reembolso anterior fictício de R$ 20,00 na conta A", isOn: $comparePrevious)
+                        .onChange(of: comparePrevious) { _, _ in if !text.isEmpty { review() } }
+                } else if reference != nil {
+                    HStack {
+                        Toggle("Confirmo a mesma origem e conta para comparar", isOn: Binding(get: { confirmedOrigin }, set: { confirmedOrigin = $0; review() }))
+                            .disabled(reading != nil || text.isEmpty)
+                        Spacer()
+                        Button("Descartar referência") {
+                            reference = nil
+                            confirmedOrigin = false
+                            if !text.isEmpty { review() }
+                            else { clearResult(); origin = "Abra um extrato" }
+                        }
+                    }
+                } else if let bank, let currency = bank.currency {
+                    HStack {
+                        Button("Usar como referência · \(currency)") {
+                            reference = text
+                            text = ""
+                            mappingSource = nil
+                            origin = "Abra o segundo extrato"
+                            clearResult()
+                            formatMessage = "Referência em memória. Abra outro arquivo da mesma origem para comparar."
+                        }
+                        Text("Mantida só até fechar a prévia.").font(.caption)
+                    }
+                }
                 actions
                 results
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+        }
+        .sheet(isPresented: $mapping) {
+            if let source = mappingSource {
+                BankMappingPanel(source: source, onApply: { csv in
+                    mapping = false
+                    text = csv
+                    origin = "Colunas mapeadas"
+                    confirmedOrigin = false
+                    review()
+                }, onCancel: { mapping = false })
+                .frame(width: 680, height: 560)
             }
         }
         .fileImporter(isPresented: $picking, allowedContentTypes:
@@ -63,11 +111,15 @@ struct StatementCSVPreview: View {
             }
         }
         .padding(16)
-        .frame(minWidth: 560, idealWidth: 640, minHeight: 540, idealHeight: 600)
+        .frame(minWidth: 560, idealWidth: 720, minHeight: 580, idealHeight: 740)
         .background(Color.bg)
         .foregroundColor(.text)
         .onAppear { review() }
         .onDisappear {
+            mappingSource = nil
+            mapping = false
+            reference = nil
+            confirmedOrigin = false
             reading?.cancel()
             reading = nil
             document = nil
@@ -85,7 +137,7 @@ struct StatementCSVPreview: View {
             Text("Use apenas dados fictícios. Esta prévia local não cria lançamentos.")
                 .font(.footnote.weight(.semibold))
                 .foregroundColor(.warning)
-            Text("CSV e OFX XML até 256 KiB. XLSX com uma aba, PDF de uma página, PNG ou JPEG até 5 MiB. Use as colunas do exemplo, conta A em BRL ou C em USD.")
+            Text("CSV e OFX XML até 256 KiB. XLSX com uma aba, PDF de uma página, PNG ou JPEG até 5 MiB. Mapeie 3 a 12 colunas de uma conta. A em BRL ou C em USD.")
                 .font(.caption)
                 .foregroundColor(.muted)
         }
@@ -95,7 +147,10 @@ struct StatementCSVPreview: View {
     private var editor: some View {
         TextEditor(text: Binding(get: { text }, set: { value in
             text = value
+            bundledExample = false
+            comparePrevious = false
             origin = "CSV editado"
+            confirmedOrigin = false
             clearResult()
         }))
             .font(.system(.body, design: .monospaced))
@@ -112,6 +167,9 @@ struct StatementCSVPreview: View {
                 reading?.cancel()
                 reading = nil
                 document = nil
+                mappingSource = nil
+                reference = nil
+                confirmedOrigin = false
                 bundledExample = true
                 origin = "Exemplo CSV"
                 comparePrevious = false
@@ -144,6 +202,17 @@ struct StatementCSVPreview: View {
         } else if let report {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
+                    if let bank, let currency = bank.currency {
+                        BankBalancePanel(review: bank, currency: currency).id(revision)
+                        if bank.comparing && report.rows.contains(where: { $0.status == .conflict || $0.status == .review }) {
+                            Text("Comparação pendente. Confira as linhas sinalizadas antes de usar o total de lançamentos novos.")
+                                .foregroundStyle(Color.warning)
+                        }
+                        Text(bank.comparing ? "Lançamentos novos" : "Movimentos do extrato").font(.headline)
+                    } else {
+                        Text("Conferência de saldo indisponível. Use uma conta e resolva as linhas pendentes.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                     Text(summary(report)).font(.subheadline.bold())
                     totals(report)
                     ForEach(report.rows, id: \.line) { row in
@@ -233,6 +302,8 @@ struct StatementCSVPreview: View {
 
     private func load(_ url: URL) {
         reading?.cancel()
+        mappingSource = nil
+        confirmedOrigin = false
         comparePrevious = false
         clearResult()
         document = nil
@@ -250,8 +321,20 @@ struct StatementCSVPreview: View {
                 switch output {
                 case .table(let csv, let source):
                     origin = source
-                    text = csv
-                    review()
+                    guard !csv.isEmpty, csv.utf8.count <= 262144,
+                          csv.prefix(2049).prefix(while: { !$0.isNewline }).utf8.count <= 2048 else {
+                        formatMessage = "Confira o tamanho do arquivo e do cabeçalho."
+                        return
+                    }
+                    if csv.hasPrefix("origem;conta;data;descricao;moeda;valor") ||
+                        csv.hasPrefix("\u{FEFF}origem;conta;data;descricao;moeda;valor") {
+                        text = csv
+                        review()
+                    } else {
+                        mappingSource = csv
+                        mapping = true
+                        formatMessage = "Mapeie as colunas para preparar a prévia."
+                    }
                 case .failure(let reason):
                     origin = "Arquivo recusado"
                     formatMessage = reason
@@ -263,26 +346,33 @@ struct StatementCSVPreview: View {
                 guard !Task.isCancelled else { return }
                 origin = "Arquivo recusado"
                 formatMessage = (error as? DocumentTextError)?.errorDescription
-                    ?? "Confira o formato e o tamanho. Use OFX XML ou uma aba XLSX visível, sem fórmulas e com seis colunas."
+                    ?? "Confira o formato e o tamanho. Use OFX XML ou uma aba XLSX visível, sem fórmulas e com 3 a 12 colunas."
             }
         }
     }
 
     private func review() {
         do {
-            report = try StatementCSV.preview(text, accounts: Self.accounts, existing: bundledExample && comparePrevious ? Self.prior : nil)
+            clearResult()
+            if bundledExample && comparePrevious {
+                sampleReport = try StatementCSV.preview(text, accounts: Self.accounts, existing: Self.prior)
+            } else {
+                bank = try BankReview(text, accounts: Self.accounts, reference: confirmedOrigin ? reference : nil, sameSourceConfirmed: confirmedOrigin)
+            }
             formatMessage = nil
+        } catch let error as BankReview.Problem {
+            formatMessage = error.localizedDescription
         } catch StatementCSV.Problem.size {
-            report = nil
             formatMessage = "Use 1 a 1.000 linhas de dados, até 2 KiB por linha e 256 KiB no total."
         } catch {
-            report = nil
             formatMessage = "Confira o cabeçalho e use ponto e vírgula, sem aspas ou campos de várias linhas."
         }
     }
 
     private func clearResult() {
-        report = nil
+        bank = nil
+        sampleReport = nil
+        revision = UUID()
         formatMessage = nil
     }
 }

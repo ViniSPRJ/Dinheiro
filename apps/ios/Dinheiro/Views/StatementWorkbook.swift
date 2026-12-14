@@ -1,7 +1,7 @@
 #if os(macOS)
 import Foundation
 
-/// Perfil de demonstração: uma única aba, colunas A:F, datas ISO em texto.
+/// Perfil de demonstração: uma única aba, 3 a 12 colunas, datas ISO em texto.
 enum StatementWorkbook {
     private static let bad = WorkbookArchive.Problem.invalid
 
@@ -57,13 +57,17 @@ enum StatementWorkbook {
         }
         let dictionary = try (roots["xl/sharedStrings.xml"]?.nodes ?? []).map { try literal($0) }
         var lines = [String]()
+        let columns = Array("ABCDEFGHIJKL")
+        let width = table.nodes[0].nodes.count
+        guard (3...12).contains(width) else { throw bad }
+        var numericColumn: Character?
         var length = 0
         for (index, row) in table.nodes.enumerated() {
             try Task.checkCancellation()
             guard row.name == "row", row.attr("r") == String(index + 1), row.visible,
-                  row.positive("ht"), row.nodes.count == 6 else { throw bad }
+                  row.positive("ht"), row.nodes.count == width else { throw bad }
             var values = [String]()
-            for (column, cell) in zip("ABCDEF", row.nodes) {
+            for (column, cell) in zip(columns, row.nodes) {
                 guard cell.name == "c", cell.attr("r") == String(column) + String(index + 1),
                       cell.nodes.count == 1, let child = cell.nodes.first else { throw bad }
                 let value: String
@@ -74,7 +78,7 @@ enum StatementWorkbook {
                           child.nodes.isEmpty else { throw bad }
                     value = dictionary[i]
                 case ("n", "v"):
-                    guard column == "F", index > 0, child.nodes.isEmpty, let number = child.stringValue,
+                    guard column == numericColumn, index > 0, child.nodes.isEmpty, let number = child.stringValue,
                           number.wholeMatch(of: /-?[0-9]{1,12}(?:\.[0-9]{1,2})?/) != nil else { throw bad }
                     let parts = number.components(separatedBy: ".")
                     value = parts[0] + "," + (parts.count == 1 ? "00" : (parts[1] + "0").prefix(2).description)
@@ -82,12 +86,15 @@ enum StatementWorkbook {
                 }
                 values.append(value)
             }
+            if index == 0 {
+                let role = BankMapping.suggested(values).amount
+                if columns.indices.contains(role) { numericColumn = columns[role] }
+            }
             let line = values.joined(separator: ";")
             length += line.utf8.count + 1
             guard length <= 262144, line.utf8.count <= 2048 else { throw bad }
             lines.append(line)
         }
-        guard lines.first == "origem;conta;data;descricao;moeda;valor" else { throw bad }
         return lines.joined(separator: "\n")
     }
 
