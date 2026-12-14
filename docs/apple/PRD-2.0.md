@@ -61,7 +61,7 @@ A [prévia V2-04](registros/painel-semanal.md) reúne patrimônio, cobertura e t
 
 O [simulador de viagem V2-05](registros/meta-viagem.md) reproduz o exemplo no Mac em memória, com calendário civil, faixa de aportes e tabela equivalente. A [prévia autenticada V2-05b](registros/meta-viagem.md) usa vínculos explícitos em um perfil sintético. A aba Orçamento de V2-05c compara os aportes escolhidos e os uniformes com previsões mensais fictícias da viagem. Permanecem pendentes o cadastro permanente de reservas e moedas e a apuração da capacidade com fluxo real conciliado.
 
-No ensaio de V2-06, fornecer os dois fechamentos e as atualizações seguintes na mesma sessão sintética, com relógio controlado. Ao reiniciar, sair ou trocar de servidor, descartar alertas, adiamentos e hipóteses temporários. Reconstruir o estado apenas a partir das entradas da nova sessão. A continuidade entre sessões depende de um cartão de persistência aprovado antes de V2-07.
+O [ensaio de V2-06](registros/alertas.md) no painel semanal do Mac usa seis fechamentos fictícios na mesma sessão, com relógio controlado. Permite investigar, simular outro prazo, adiar, dispensar e observar a suspensão e a resolução de um único alerta. Ao reiniciar, sair ou trocar de servidor, descartar alertas, adiamentos e hipóteses temporários. Reconstruir o estado apenas a partir das entradas da nova sessão. A continuidade entre sessões depende de um cartão de persistência aprovado antes de V2-07.
 
 ### Painel mínimo do Mac
 
