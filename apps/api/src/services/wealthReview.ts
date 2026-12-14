@@ -151,12 +151,12 @@ export function reviewReconciledWealth(input: unknown, openingProof: unknown, cl
   const after = reconcileSources(parsed.data.after, closingProof, parsed.data.currency);
   const evidence = { before, after };
   if (!before.nativeBalancesMatch || !after.nativeBalancesMatch || !before.fxMatches || !after.fxMatches) {
-    function confirmed(result: typeof review.before, proof: typeof before) {
+    const confirmed = (result: typeof review.before, proof: typeof before) => {
       if (!proof.nativeBalancesMatch) return { date: result.date, status: 'unreconciled' as const };
       if (proof.fxMatches) return result;
       return { date: result.date, status: 'unreconciled' as const, native: result.native,
         knownAssets: result.knownAssets, missingCount: result.missingCount };
-    }
+    };
     return { evidence, before: confirmed(review.before, before), after: confirmed(review.after, after),
       comparison: { status: 'not_comparable' as const, reason: 'unreconciled' } };
   }

@@ -38,6 +38,10 @@ it.skipIf(process.env.DINHEIRO_IMPORT_DISPOSABLE_DB !== 'true').each(['BRL', 'US
       for (const invalid of [{ amount: '0.00' }, { date: '2026-02-29' }, { sourceId: '' }]) {
         await preview({ ...draft, rows: [{ ...row, ...invalid }] }).expect(400);
       }
+      // Description injection attempts (ASCII control, DEL, formula after whitespace) are rejected with 400.
+      for (const description of ['Salário\u0000', 'Café\u007f', ' =SUM(A1)', ' +auto']) {
+        await preview({ ...draft, rows: [{ ...row, description }] }).expect(400);
+      }
       const abandoned = (await preview(draft).expect(200)).body.data.batchId;
       const resolve = (batchId: string) => request.post('/import/resolve').set('Authorization', token).send({ draft, batchId });
       expect((await resolve(abandoned).expect(200)).body.data.confirmed).toBe(false);

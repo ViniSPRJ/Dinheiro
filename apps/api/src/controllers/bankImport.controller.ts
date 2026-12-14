@@ -17,7 +17,8 @@ const draftSchema = z.object({
       const date = new Date(value);
       return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
     }),
-    description: z.string().min(1).max(500).refine(v => v.trim().length > 0 && !/^\s*[=+@-]|[\x00-\x1f\x7f]/.test(v)),
+    description: z.string().min(1).max(500).refine(v => v.trim().length > 0 && !/^\s*[=+@-]/.test(v) &&
+      ![...v].some(char => char.charCodeAt(0) <= 0x1f || char.charCodeAt(0) === 0x7f)),
     amount: z.string().regex(/^-?\d{1,12}\.\d{2}$/).refine(v => Number(v) !== 0),
   }).strict()).min(1).max(200),
 }).strict().refine(d => new Set(d.rows.map(r => r.sourceId)).size === d.rows.length);
