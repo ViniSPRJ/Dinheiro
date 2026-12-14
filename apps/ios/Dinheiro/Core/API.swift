@@ -264,6 +264,7 @@ actor API {
         case 200...299: return result.0
         case 400 where path == "auth/signup": throw APIError.registration
         case 409 where path == "auth/signup": throw APIError.accountExists
+        case 409 where path == "goals/reserve-preview": throw APIError.invalidResponse
         case 401: throw path == "auth/login" ? APIError.credentials : APIError.expired
         case 403: throw APIError.forbidden
         default: throw APIError.unavailable

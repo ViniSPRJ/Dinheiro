@@ -100,6 +100,9 @@ struct FinanceRepository: Sendable {
     func dailyReview() async throws -> ReviewDTO { try await read("advisor/daily-review") }
 
     func budgets() async throws -> BudgetDTO { try await read("budgets") }
+    func goalReserves() async throws -> GoalReserveSnapshot {
+        try await read("goals/reserve-preview")
+    }
     func goals() async throws -> GoalDTO {
         try await read("goals", query: [URLQueryItem(name: "includeCompleted", value: "true")])
     }

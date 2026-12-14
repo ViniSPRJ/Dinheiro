@@ -3,9 +3,11 @@ import SwiftUI
 struct PlanningScreen: View {
     #if os(macOS)
     @State private var simulating = false
+    @State private var reviewingReserve = false
     #endif
     let budgets: @Sendable () async throws -> BudgetDTO
     let goals: @Sendable () async throws -> GoalDTO
+    var reserves: (@Sendable () async throws -> GoalReserveSnapshot)? = nil
     // A preferência de exibição não comprova a moeda de origem.
     var budgetCurrency: @Sendable (BudgetDTO.Budget) -> String? = { _ in nil }
 
@@ -22,6 +24,10 @@ struct PlanningScreen: View {
                 #if os(macOS)
                 Button("Simular meta de viagem…", systemImage: "chart.xyaxis.line") { simulating = true }
                     .sheet(isPresented: $simulating) { GoalSimulationPanel() }
+                if let reserves {
+                    Button("Conferir reserva de teste…", systemImage: "calendar.badge.checkmark") { reviewingReserve = true }
+                        .sheet(isPresented: $reviewingReserve) { GoalReservePanel(load: reserves) }
+                }
                 #endif
                 PlanningSection(title: "Metas", error: "Não foi possível carregar as metas.",
                                 load: goals) { data in

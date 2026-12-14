@@ -14,4 +14,20 @@ Em **Planejamento → Simular meta de viagem**, o exemplo começa em 31/01/2026 
 
 O [calendário](../../../apps/ios/Dinheiro/Core/GoalSchedule.swift) exclui datas já pagas e aceita até 600 meses de distância. O [motor](../../../apps/ios/Dinheiro/Core/GoalSimulation.swift) espera que a reserva já inclua os valores realizados. Exige uma única meta vinculada à reserva e moedas coincidentes. Arredonda o aporte necessário para cima ao centavo e para quando a lacuna chega a zero.
 
-Os testes de [datas](../../../apps/ios/Tests/GoalScheduleTests.swift) e [projeção](../../../apps/ios/Tests/GoalSimulationTests.swift) cobrem prazos vencidos, reserva compartilhada, ausência de moeda, capacidade desconhecida e ajuste de centavos. A ligação a metas autenticadas depende de comprovar a moeda, a reserva e a disponibilidade de caixa. O exemplo não substitui o cálculo atual da API e não emite alertas.
+Os testes de [datas](../../../apps/ios/Tests/GoalScheduleTests.swift) e [projeção](../../../apps/ios/Tests/GoalSimulationTests.swift) cobrem prazos vencidos, reserva compartilhada, ausência de moeda, capacidade desconhecida e ajuste de centavos. O exemplo local funciona sem autenticação adicional e permanece separado do fluxo de teste abaixo. O exemplo não substitui o cálculo atual da API e não emite alertas.
+
+## V2-05b · Reserva autenticada em ambiente de teste
+
+Em **Planejamento → Conferir reserva de teste**, o Mac consulta `GET /api/goals/reserve-preview`. O operador configura um perfil fictício em banco descartável com `NODE_ENV=test`, e-mail no domínio `example.invalid` e `DINHEIRO_GOAL_TEST_USER_ID` igual ao identificador do titular. Configure `DINHEIRO_GOAL_TEST_LINKS` com uma lista JSON como esta, substituindo os identificadores pelos da base sintética.
+
+```json
+[{"goalID":"meta-exemplo","accountID":"conta-exemplo","currency":"BRL","day":20}]
+```
+
+O vínculo declara a moeda e o dia de aporte. Cada uma das 1 a 100 metas usa uma conta corrente ou poupança distinta do mesmo titular. A rota rejeita vínculos incompatíveis, contas inativas ou arquivadas, saldos insuficientes e movimentos futuros ou pendentes na conta. Uma pendência em qualquer vínculo bloqueia a prévia inteira. A resposta usa a data civil de São Paulo e uma versão dos valores consultados.
+
+1. Selecione uma meta. Para uma conta com R$ 900 e uma reserva de R$ 400, a projeção começa em R$ 400. Os aportes registrados já estão incluídos na reserva. A soma deles pode ser menor que a reserva por causa do saldo inicial.
+2. Informe o aporte mensal com vírgula e dois decimais. Experimente um prazo futuro em formato AAAA-MM-DD ou mantenha o vencimento cadastrado. Ao simular, o Mac consulta novamente a versão e pede nova conferência se os dados mudaram.
+3. Abra as parcelas por data. Use **Rever hipótese** para testar outro prazo ou valor. Fechar descarta a projeção. Não há alteração do cadastro ou da conta.
+
+A aprovação dessa prévia não comprova capacidade mensal, conciliação independente da conta ou exclusividade de reservas fora da configuração de teste. O [teste de integração](../../../apps/api/src/__tests__/goalReserve.integration.test.ts) usa `DINHEIRO_FX_DISPOSABLE_DB=true` em PostgreSQL descartável migrado.
