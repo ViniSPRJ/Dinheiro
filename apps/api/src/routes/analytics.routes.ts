@@ -1,3 +1,4 @@
+import { ledgerReport } from '../controllers/wealthLedger.controller.js';
 import { currencyReport, quote, quoteHistory } from "../controllers/displayCurrency.controller.js";
 import { Router } from 'express';
 import { AnalyticsController } from '../controllers/analytics.controller.js';
@@ -7,6 +8,8 @@ const router = Router();
 
 // All routes require authentication
 router.use(authMiddleware);
+router.get('/wealth-ledger', ledgerReport);
+router.post('/wealth-ledger/preview', ledgerReport);
 router.get("/ptax", quote);
 router.get(["/ptax/:start", "/ptax/:start/:end"], quoteHistory);
 router.get("/currency-dashboard", currencyReport(1));

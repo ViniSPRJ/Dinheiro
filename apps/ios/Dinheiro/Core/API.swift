@@ -125,6 +125,12 @@ actor API {
         }
     }
 
+    func ledgerPreview(version: String, pairs: [WealthPair], purchases: [WealthPurchase]) async throws -> WealthLedger {
+        struct Review: Encodable { let version: String; let pairs: [WealthPair]; let purchases: [WealthPurchase] }
+        let body = try JSONEncoder().encode(Review(version: version, pairs: pairs, purchases: purchases))
+        return try await idempotent("analytics/wealth-ledger/preview", body: body)
+    }
+
     func createCheckingAccount(name: String, currency: String, opening: Decimal) async throws -> AccountsDTO.Account {
         struct NewAccount: Encodable {
             let name, currency: String

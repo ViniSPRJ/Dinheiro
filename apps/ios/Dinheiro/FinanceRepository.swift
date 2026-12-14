@@ -66,6 +66,19 @@ struct FinanceRepository: Sendable {
         return receipt
     }
 
+    func wealthLedger(version: String? = nil, pairs: [WealthPair] = [], purchases: [WealthPurchase] = []) async throws -> WealthLedger {
+        let ledger: WealthLedger
+        if let version, !pairs.isEmpty || !purchases.isEmpty {
+            try await validate()
+            ledger = try await api.ledgerPreview(version: version, pairs: pairs, purchases: purchases)
+            try await validate()
+            guard version == ledger.version else { throw APIError.invalidResponse }
+        } else {
+            ledger = try await read("analytics/wealth-ledger")
+        }
+        return try ledger.validated()
+    }
+
     func quote() async throws -> PTAX { try await read("analytics/ptax") }
     func historicalQuote(on date: Date) async throws -> PTAX? {
         let day = PTAXHistory.key(for: date)

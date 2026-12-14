@@ -6,6 +6,7 @@ struct FinanceViews: View {
     @EnvironmentObject private var offline: OfflineBalances
     @State private var entryDemo = false
     #if os(macOS)
+    @State private var ledgerVisible = false
     @State private var reserveDemo = false
     @State private var csvDemo = false
     @State private var advisorDemo = false
@@ -25,6 +26,7 @@ struct FinanceViews: View {
                     #endif
             }
             #if os(macOS)
+            .sheet(isPresented: $ledgerVisible) { WealthLedgerPanel(repository: repository) }
             .sheet(isPresented: $reserveDemo) { ReservePreview() }
             .sheet(isPresented: $csvDemo) { StatementCSVPreview(repository: repository, onImported: { revision += 1 }) }
             .sheet(isPresented: $advisorDemo) { AdvisorPreview() }
@@ -36,6 +38,9 @@ struct FinanceViews: View {
                 #if os(macOS)
                 if section == .entries {
                     Button("Importação", systemImage: "tablecells") { csvDemo = true }
+                }
+                if section == .overview || section == .accounts {
+                    Button("Conciliação", systemImage: "checklist") { ledgerVisible = true }
                 }
                 if section == .overview {
                     Button("Liquidez", systemImage: "drop") { reserveDemo = true }
