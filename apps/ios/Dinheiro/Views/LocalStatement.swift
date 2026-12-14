@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import CryptoKit
 
 /// Only an open descriptor crosses into the short-lived reader. No path, session or credentials.
 enum LocalStatement: Codable, Sendable {
@@ -8,6 +9,7 @@ enum LocalStatement: Codable, Sendable {
         let text: String
         let png: Data
         let ocr: Bool
+        let isReceiptFixture: Bool
     }
     case document(Document)
     case failure(String)
@@ -156,11 +158,13 @@ enum LocalStatement: Codable, Sendable {
             let last = Array("ABCDEFGHIJKL")[width - 1]
             return .table(csv, "XLSX · aba única · A1:\(last)\(rows.count)")
         case "pdf", "png", "jpg", "jpeg":
+            let fixture = ext == "pdf" && SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() ==
+                "09778796f95d171e23afbd625d3928b4783db54a40042b105a64efeee03fd639"
             let png = try DocumentRaster.png(data, extension: ext)
             if ext == "pdf" {
                 do {
                     let text = try DocumentText.extract(data, extension: ext)
-                    return .document(Document(text: text, png: png, ocr: false))
+                    return .document(Document(text: text, png: png, ocr: false, isReceiptFixture: fixture))
                 } catch DocumentTextError.scannedPDFWithoutText {
                     // Only an image-only page falls back to local OCR.
                 }
@@ -168,7 +172,7 @@ enum LocalStatement: Codable, Sendable {
             let text = try DocumentText.extract(png, extension: "png",
                 limits: .init(maxBytes: 16 * 1024 * 1024, maxPixels: 1800 * 1800,
                               maxSeconds: 45, maxCharacters: 50_000))
-            return .document(Document(text: text, png: png, ocr: true))
+            return .document(Document(text: text, png: png, ocr: true, isReceiptFixture: fixture))
         default: throw StatementCSV.Problem.unsupportedFormat
         }
     }

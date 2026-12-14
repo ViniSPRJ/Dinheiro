@@ -55,7 +55,7 @@ struct StatementCSVPreview: View {
                 }
             }
             if let document {
-                DocumentReview(preview: document)
+                DocumentReview(preview: document, repository: repository).id(revision)
                 actions
             } else {
                 editor.disabled(reading != nil)

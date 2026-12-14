@@ -3,6 +3,8 @@ import SwiftUI
 
 struct DocumentReview: View {
     let preview: LocalStatement.Document
+    var repository: FinanceRepository? = nil
+    @State private var matching = false
     private enum Kind: String, CaseIterable { case unknown = "A identificar", receipt = "Recibo", statement = "Extrato" }
     @State private var kind = Kind.unknown
     @State private var zoom = false
@@ -51,6 +53,12 @@ struct DocumentReview: View {
                     Text("Total sugerido · \(total)   —   Confira o valor e a moeda no original.").bold()
                 } else {
                     Text("Total pendente. Confira se há um único total com moeda explícita.")
+                }
+                if preview.isReceiptFixture, NSImage(data: preview.png) != nil {
+                    Button("Conferir com histórico de exemplo…") { matching = true }
+                        .sheet(isPresented: $matching) {
+                            ReceiptReviewPanel(preview: preview, repository: repository)
+                        }
                 }
             case .statement:
                 Text("Confira as linhas do extrato. Para calcular os totais, abra um CSV, OFX ou XLSX compatível.")

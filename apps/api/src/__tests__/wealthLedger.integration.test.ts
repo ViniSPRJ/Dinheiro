@@ -23,6 +23,21 @@ it.skipIf(process.env.DINHEIRO_FX_DISPOSABLE_DB !== 'true')('serves an isolated 
     const usd = await makeAccount(user.id, 'Conta USD', 'CHECKING', 'USD', '25.00');
     const card = await makeAccount(user.id, 'Cartão', 'CREDIT_CARD', 'BRL', '0.00');
     const outsider = await makeAccount(other.id, 'Privada', 'CHECKING', 'BRL', '999.00');
+    const receipt = () => request.get("/analytics/receipt-test-history").set("Authorization", token);
+    expect((await request.get("/analytics/receipt-test-history")).status).toBe(401);
+    expect((await receipt()).status).toBe(403);
+    try {
+      vi.stubEnv("DINHEIRO_RECEIPT_TEST_USER_ID", other.id);
+      expect((await receipt()).status).toBe(403);
+      vi.stubEnv("DINHEIRO_RECEIPT_TEST_USER_ID", user.id);
+      const preview = await receipt();
+      expect(preview.status).toBe(200);
+      expect(preview.body.data.accounts.map((a: { id: string }) => a.id).sort()).toEqual([brl.id, usd.id, card.id].sort());
+      vi.stubEnv("NODE_ENV", "production");
+      expect((await receipt()).status).toBe(403);
+    } finally {
+      vi.unstubAllEnvs();
+    }
     const getLedger = () => request.get('/analytics/wealth-ledger').set('Authorization', token);
     expect((await getLedger()).body.data.coverageReady).toBe(true);
     const hidden = await prisma.account.create({ data: { userId: user.id, name: 'Dívida arquivada',

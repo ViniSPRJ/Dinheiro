@@ -66,6 +66,13 @@ struct FinanceRepository: Sendable {
         return receipt
     }
 
+    #if os(macOS)
+    func receiptTestHistory() async throws -> WealthLedger {
+        let ledger: WealthLedger = try await read("analytics/receipt-test-history")
+        return try ledger.validated()
+    }
+    #endif
+
     func wealthLedger(version: String? = nil, pairs: [WealthPair] = [], purchases: [WealthPurchase] = []) async throws -> WealthLedger {
         let ledger: WealthLedger
         if let version, !pairs.isEmpty || !purchases.isEmpty {
