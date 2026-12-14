@@ -45,12 +45,18 @@ Em **Explorar sem conta → Importação** ou **Lançamentos → Importação**,
 | CSV UTF-8 | Mesmo esquema da seção anterior. Editar e rever os totais por moeda. |
 | OFX XML restrito | Um extrato de conta A/BRL ou C/USD. Somente CREDIT e DEBIT com sinal compatível, DTPOSTED de oito dígitos, TRNAMT com dois decimais, FITID e NAME. [Exemplo](../../../apps/ios/AppleTests/StatementOFXTests.swift). Sem SGML. |
 | XLSX | Uma única aba visível com colunas A a F e datas ISO textuais. Células de texto simples ou quantia numérica. Arquivo até 5 MiB, até 40 entradas ZIP e 4 MiB expandidos. Recusar fórmulas de célula, macros, referências externas, abas ou linhas ocultas e formatos fora deste perfil. |
-| PDF | Uma página com texto selecionável, sem criptografia, até 5 MiB. |
+| PDF | Uma página sem criptografia, até 5 MiB. A partir de V2-02c, a ausência de texto selecionável aciona OCR local. |
 | PNG e JPEG | Uma imagem, até 5 MiB e 20 milhões de pixels. OCR local com Vision. |
 
 CSV e OFX têm teto de 256 KiB. Tabelas convergem para a validação CSV e exibem linhas convertidas, até mil registros. PDF e imagem mostram até 50 mil caracteres para conferência manual. Não interpretar o texto como lançamento nem presumir que o total está correto. Ensaios em disco com seis arquivos sintéticos confirmaram a leitura, inclusive XLSX compactado e o valor 35,50 no PDF e nas duas imagens. Os testes de cancelamento incluem um leitor que ignora o encerramento normal.
 
-Ainda pendentes a seleção de aba e intervalo, mapeamento de outros formatos bancários, original lado a lado, classificação de recibo ou extrato, PDF digitalizado, vínculo com histórico conciliado e confirmação de escrita no servidor. A validação do seletor com navegação autenticada e acessibilidade permanece pendente.
+## V2-02c · Conferência de recibos no Mac
+
+Em **Importação → Abrir arquivo**, selecione o [PDF digitalizado fictício](recibos/Digitalizado.pdf). O leitor isolado renderiza uma imagem de até 1.800 pixels no maior lado e mostra o texto ao lado. Para PDF, tenta primeiro a camada textual. Se ela estiver vazia, usa Vision na imagem, como em fotos. Use **Ampliar** para conferir o original. PDFs com texto parcial ou invisível podem divergir da imagem. Uma leitura correta do total não garante que o OCR preservou as linhas e colunas.
+
+A escolha inicial é **A identificar**. Selecione **Recibo** para ver o [exemplo de conferência](recibos/conferencia.png). A sugestão exige a linha “Recibo fictício” no texto e um único TOTAL com moeda explícita e duas casas decimais. O marcador serve para demonstração e não comprova a origem do documento. No exemplo, o total impresso é R$ 35,50 após o desconto de R$ 4,50. O app lê a linha de total sem somar os itens. Rótulos concorrentes, incompatibilidade de moedas reconhecidas e ausência de valor claro deixam a sugestão pendente. Escolher **Extrato** suprime a sugestão. Não há vinculação ou gravação de lançamentos.
+
+Ainda pendentes a seleção de aba e intervalo, mapeamento de outros formatos bancários, vínculo com histórico conciliado e confirmação de escrita no servidor. A validação do seletor com navegação autenticada e acessibilidade permanece pendente.
 
 ## Prévia proposta
 

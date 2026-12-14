@@ -4,7 +4,12 @@ import Foundation
 /// Only an open descriptor crosses into the short-lived reader. No path, session or credentials.
 enum LocalStatement: Codable, Sendable {
     case table(String, String)
-    case document(String)
+    struct Document: Codable, Sendable {
+        let text: String
+        let png: Data
+        let ocr: Bool
+    }
+    case document(Document)
     case failure(String)
 
     private static let flag = "--dinheiro-read-preview"
@@ -21,6 +26,13 @@ enum LocalStatement: Codable, Sendable {
                   let bytes = try FileHandle.standardInput.read(upToCount: size + 1), bytes.count == size
             else { throw StatementCSV.Problem.size }
             result = try parse(bytes, ext: args[2])
+        } catch let error as DocumentRasterError {
+            switch error {
+            case .encryptedPDF: result = .failure("PDF protegido. Escolha uma cópia sem senha.")
+            case .multiplePages: result = .failure("Selecione uma única página ou imagem.")
+            case .photoTooLarge, .extremeDimensions: result = .failure("As dimensões do documento excedem os limites.")
+            default: result = .failure("Não foi possível gerar a imagem. Confira o arquivo e a extensão.")
+            }
         } catch let error as StatementOFX.Problem {
             result = .failure(error.localizedDescription)
         } catch let error as DocumentTextError {
@@ -141,7 +153,19 @@ enum LocalStatement: Codable, Sendable {
             let csv = try StatementWorkbook.csv(data)
             return .table(csv, "XLSX · aba única · A1:F" + String(csv.split(separator: "\n").count))
         case "pdf", "png", "jpg", "jpeg":
-            return .document(try DocumentText.extract(data, extension: ext))
+            let png = try DocumentRaster.png(data, extension: ext)
+            if ext == "pdf" {
+                do {
+                    let text = try DocumentText.extract(data, extension: ext)
+                    return .document(Document(text: text, png: png, ocr: false))
+                } catch DocumentTextError.scannedPDFWithoutText {
+                    // Only an image-only page falls back to local OCR.
+                }
+            }
+            let text = try DocumentText.extract(png, extension: "png",
+                limits: .init(maxBytes: 16 * 1024 * 1024, maxPixels: 1800 * 1800,
+                              maxSeconds: 45, maxCharacters: 50_000))
+            return .document(Document(text: text, png: png, ocr: true))
         default: throw StatementCSV.Problem.unsupportedFormat
         }
     }

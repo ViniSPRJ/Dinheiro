@@ -198,7 +198,9 @@ private func imagem(tipo: String, texto: String?, largura: Int = 1200, altura: I
         Issue.record("PDF não reconhecido")
         return
     }
-    #expect(text.contains("Recibo"))
+    #expect(text.text.contains("Recibo"))
+    #expect(!text.ocr)
+    #expect(NSImage(data: text.png) != nil)
     await #expect(throws: DocumentTextError.timeLimitExceeded) {
         try await LocalStatement.read(path, seconds: 0)
     }
@@ -217,5 +219,35 @@ private func imagem(tipo: String, texto: String?, largura: Int = 1200, altura: I
     }
     #expect(status == SIGKILL)
     child.stop()
+}
+
+@Test func previewScannedReceiptUsesLocalOCR() async throws {
+    let png = try imagem(tipo: "public.png", texto: "TOTAL USD 12.50")
+    let source = try #require(CGImageSourceCreateWithData(png as CFData, nil))
+    let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+    let data = NSMutableData()
+    var box = CGRect(x: 0, y: 0, width: 600, height: 150)
+    let consumer = try #require(CGDataConsumer(data: data as CFMutableData))
+    let context = try #require(CGContext(consumer: consumer, mediaBox: &box, nil))
+    context.beginPDFPage(nil)
+    context.draw(image, in: box)
+    context.endPDFPage()
+    context.closePDF()
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".pdf")
+    try (data as Data).write(to: url)
+    defer { try? FileManager.default.removeItem(at: url) }
+    guard case let .document(output) = try await LocalStatement.read(url) else {
+        Issue.record("Não foi possível revisar o recibo digitalizado")
+        return
+    }
+    #expect(output.ocr)
+    #expect(ReceiptHint.total(output.text) == "USD 12,50")
+}
+
+@Test func previewRejectsProtectedOrMultipageDocument() throws {
+    let locked = try pdf(senha: "synthetic")
+    let pages = try pdf(paginas: 2)
+    #expect(throws: DocumentRasterError.encryptedPDF) { try DocumentRaster.png(locked, extension: "pdf") }
+    #expect(throws: DocumentRasterError.multiplePages) { try DocumentRaster.png(pages, extension: "pdf") }
 }
 #endif

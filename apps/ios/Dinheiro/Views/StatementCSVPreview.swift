@@ -21,7 +21,7 @@ struct StatementCSVPreview: View {
     """
     @State private var picking = false
     @State private var reading: Task<Void, Never>?
-    @State private var document: String?
+    @State private var document: LocalStatement.Document?
     @State private var origin = "Exemplo CSV"
     @State private var bundledExample = true
     @State private var comparePrevious = false
@@ -42,11 +42,7 @@ struct StatementCSVPreview: View {
                 Text(origin).foregroundStyle(.secondary)
             }
             if let document {
-                Text("Texto extraído · página 1. Confira com o original. A leitura pode conter erros.")
-                ScrollView {
-                    Text(document).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(maxHeight: .infinity)
+                DocumentReview(preview: document)
                 actions
             } else {
                 editor.disabled(reading != nil)
@@ -89,7 +85,7 @@ struct StatementCSVPreview: View {
             Text("Use apenas dados fictícios. Esta prévia local não cria lançamentos.")
                 .font(.footnote.weight(.semibold))
                 .foregroundColor(.warning)
-            Text("CSV e OFX XML até 256 KiB. XLSX com uma aba, PDF textual de uma página, PNG ou JPEG até 5 MiB. Use as colunas do exemplo, conta A em BRL ou C em USD.")
+            Text("CSV e OFX XML até 256 KiB. XLSX com uma aba, PDF de uma página, PNG ou JPEG até 5 MiB. Use as colunas do exemplo, conta A em BRL ou C em USD.")
                 .font(.caption)
                 .foregroundColor(.muted)
         }
@@ -260,7 +256,7 @@ struct StatementCSVPreview: View {
                     origin = "Arquivo recusado"
                     formatMessage = reason
                 case .document(let extracted):
-                    origin = "Conferência local"
+                    origin = extracted.ocr ? "OCR local · confira a leitura" : "PDF com texto selecionável"
                     document = extracted
                 }
             } catch {
