@@ -35,7 +35,7 @@ struct FinanceViews: View {
                 }
                 #if os(macOS)
                 if section == .entries {
-                    Button("Prévia CSV", systemImage: "tablecells") { csvDemo = true }
+                    Button("Importação", systemImage: "tablecells") { csvDemo = true }
                 }
                 if section == .overview {
                     Button("Liquidez", systemImage: "drop") { reserveDemo = true }

@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Demonstração local de prévia CSV com dados fictícios. Não grava, não envia
 /// e não concilia nada: o texto e o resultado existem só enquanto a folha está aberta.
@@ -18,6 +19,11 @@ struct StatementCSVPreview: View {
     origem;conta;data;descricao;moeda;valor
     a1;A;2026-12-10;Reembolso;BRL;20,00
     """
+    @State private var picking = false
+    @State private var reading: Task<Void, Never>?
+    @State private var document: String?
+    @State private var origin = "Exemplo CSV"
+    @State private var bundledExample = true
     @State private var comparePrevious = false
     private static let accounts: [String: String] = ["A": "BRL", "C": "USD"]
 
@@ -29,22 +35,47 @@ struct StatementCSVPreview: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
-            editor
-            Toggle("Comparar com reembolso anterior fictício de R$ 20,00 na conta A", isOn: $comparePrevious)
-                .onChange(of: comparePrevious) { _, _ in review() }
-            actions
-            results
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            HStack {
+                Button("Abrir arquivo…", systemImage: "folder") { picking = true }
+                    .disabled(reading != nil)
+                if reading != nil { ProgressView().controlSize(.small) }
+                Text(origin).foregroundStyle(.secondary)
+            }
+            if let document {
+                Text("Texto extraído · página 1. Confira com o original. A leitura pode conter erros.")
+                ScrollView {
+                    Text(document).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxHeight: .infinity)
+                actions
+            } else {
+                editor.disabled(reading != nil)
+                Toggle("Comparar com reembolso anterior fictício de R$ 20,00 na conta A", isOn: $comparePrevious)
+                    .disabled(!bundledExample)
+                    .onChange(of: comparePrevious) { _, _ in if !text.isEmpty { review() } }
+                actions
+                results
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+        }
+        .fileImporter(isPresented: $picking, allowedContentTypes:
+            ["csv", "ofx", "xlsx", "pdf", "png", "jpg", "jpeg"].compactMap { UTType(filenameExtension: $0) }
+        ) { result in
+            switch result {
+            case .success(let url): load(url)
+            case .failure: clearResult(); document = nil; formatMessage = "Não foi possível abrir o arquivo."
+            }
         }
         .padding(16)
         .frame(minWidth: 560, idealWidth: 640, minHeight: 540, idealHeight: 600)
         .background(Color.bg)
         .foregroundColor(.text)
         .onAppear { review() }
-        .onChange(of: text) { _, value in
-            if value == Self.sample { review() } else { clearResult() }
-        }
         .onDisappear {
+            reading?.cancel()
+            reading = nil
+            document = nil
+            origin = "Exemplo CSV"
             comparePrevious = false
             text = Self.sample
             clearResult()
@@ -53,12 +84,12 @@ struct StatementCSVPreview: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Demonstração de importação CSV")
+            Text("Prévia de documentos e planilhas")
                 .font(.headline)
             Text("Use apenas dados fictícios. Esta prévia local não cria lançamentos.")
                 .font(.footnote.weight(.semibold))
                 .foregroundColor(.warning)
-            Text("Mantenha o cabeçalho e separe as colunas por ponto e vírgula. Use AAAA-MM-DD e valores como -12,50 com hífen para débitos. Conta A em BRL e C em USD. Sem aspas.")
+            Text("CSV e OFX XML até 256 KiB. XLSX com uma aba, PDF textual de uma página, PNG ou JPEG até 5 MiB. Use as colunas do exemplo, conta A em BRL ou C em USD.")
                 .font(.caption)
                 .foregroundColor(.muted)
         }
@@ -66,7 +97,11 @@ struct StatementCSVPreview: View {
     }
 
     private var editor: some View {
-        TextEditor(text: $text)
+        TextEditor(text: Binding(get: { text }, set: { value in
+            text = value
+            origin = "CSV editado"
+            clearResult()
+        }))
             .font(.system(.body, design: .monospaced))
             .scrollContentBackground(.hidden)
             .background(Color.surface, in: RoundedRectangle(cornerRadius: 8))
@@ -78,6 +113,11 @@ struct StatementCSVPreview: View {
     private var actions: some View {
         HStack {
             Button("Restaurar exemplo") {
+                reading?.cancel()
+                reading = nil
+                document = nil
+                bundledExample = true
+                origin = "Exemplo CSV"
                 comparePrevious = false
                 text = Self.sample
                 review()
@@ -87,13 +127,15 @@ struct StatementCSVPreview: View {
                 dismiss()
             }
             .keyboardShortcut(.cancelAction)
-            Button("Rever") {
-                review()
+            if document == nil {
+                Button("Rever") {
+                    review()
+                }
+                .keyboardShortcut(.return, modifiers: .command)
+                .buttonStyle(.borderedProminent)
+                .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityHint("Recalcula a prévia com o texto atual. Atalho Command Return.")
             }
-            .keyboardShortcut(.return, modifiers: .command)
-            .buttonStyle(.borderedProminent)
-            .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .accessibilityHint("Recalcula a prévia com o texto atual. Atalho Command Return.")
         }
     }
 
@@ -193,9 +235,46 @@ struct StatementCSVPreview: View {
         return parts.joined(separator: ", ")
     }
 
+    private func load(_ url: URL) {
+        reading?.cancel()
+        comparePrevious = false
+        clearResult()
+        document = nil
+        text = ""
+        bundledExample = false
+        origin = "Lendo no Mac…"
+        let job = Task.detached(priority: .userInitiated) { try await LocalStatement.read(url) }
+        reading = Task {
+            defer { if !Task.isCancelled { reading = nil } }
+            do {
+                let output = try await withTaskCancellationHandler {
+                    try await job.value
+                } onCancel: { job.cancel() }
+                try Task.checkCancellation()
+                switch output {
+                case .table(let csv, let source):
+                    origin = source
+                    text = csv
+                    review()
+                case .failure(let reason):
+                    origin = "Arquivo recusado"
+                    formatMessage = reason
+                case .document(let extracted):
+                    origin = "Conferência local"
+                    document = extracted
+                }
+            } catch {
+                guard !Task.isCancelled else { return }
+                origin = "Arquivo recusado"
+                formatMessage = (error as? DocumentTextError)?.errorDescription
+                    ?? "Confira o formato e o tamanho. Use OFX XML ou uma aba XLSX visível, sem fórmulas e com seis colunas."
+            }
+        }
+    }
+
     private func review() {
         do {
-            report = try StatementCSV.preview(text, accounts: Self.accounts, existing: comparePrevious ? Self.prior : nil)
+            report = try StatementCSV.preview(text, accounts: Self.accounts, existing: bundledExample && comparePrevious ? Self.prior : nil)
             formatMessage = nil
         } catch StatementCSV.Problem.size {
             report = nil
