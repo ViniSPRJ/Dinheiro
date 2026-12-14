@@ -6,7 +6,8 @@ struct GoalSimulationPanel: View {
     @State private var monthly = 800
     @State private var months = 6
     @State private var showRange = true
-    @State private var table = false
+    private enum Display { case chart, table, budget }
+    @State private var display = Display.chart
 
     // All dates are anchored at the end of January in this synthetic example.
     private var example: GoalSimulation {
@@ -34,20 +35,33 @@ struct GoalSimulationPanel: View {
             HStack {
                 Toggle("Comparar aportes mensais de R$ 700 a R$ 1.000", isOn: $showRange)
                 Spacer()
-                Picker("Trajetória", selection: $table) {
-                    Text("Gráfico").tag(false)
-                    Text("Tabela").tag(true)
-                }.pickerStyle(.segmented).labelsHidden().frame(width: 175)
+                Picker("Trajetória", selection: $display) {
+                    Text("Gráfico").tag(Display.chart)
+                    Text("Tabela").tag(Display.table)
+                    Text("Orçamento").tag(Display.budget)
+                }.pickerStyle(.segmented).labelsHidden().frame(width: 280)
             }
             if let result = try? plan.project(), let final = result.points.last {
-                if table {
+                switch display {
+                case .budget:
+                    if let flow = TripBudget.forecast(result) {
+                        ScrollView {
+                            GoalCashFlowView(flow: flow, currency: "BRL")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.trailing, 12)
+                        }.frame(minHeight: 205, maxHeight: 305)
+                    } else {
+                        Text("Capacidade desconhecida. O orçamento fictício cobre apenas fevereiro a setembro de 2026. Reduza o prazo para até oito aportes.")
+                            .frame(height: 205)
+                    }
+                case .table:
                     Table(result.points) {
                         TableColumn("Data") { Text(CivilDate.display($0.date) ?? $0.date) }
                         TableColumn("Saldo base") { Text(money($0.base)) }
                         TableColumn("Mínimo") { Text($0.low.map(money) ?? "—") }
                         TableColumn("Máximo") { Text($0.high.map(money) ?? "—") }
                     }.frame(height: 205).monospacedDigit()
-                } else {
+                case .chart:
                     GoalPathChart(points: result.points, target: plan.target, currency: "BRL")
                 }
                 VStack(alignment: .leading, spacing: 7) {
@@ -68,7 +82,7 @@ struct GoalSimulationPanel: View {
                     default: EmptyView()
                     }
                     if let first = result.required.first, let last = result.required.last {
-                        Text("Para cobrir a diferença de \(money(result.gap)) no prazo, a simulação exige \(money(first.amount)) por mês" +
+                        Text("Para dividir \(money(result.gap)) pelo prazo, o plano uniforme prevê \(money(first.amount)) por mês" +
                              (last.amount == first.amount ? "." : " e \(money(last.amount)) no último mês."))
                     }
                     if let last = result.planned.last, result.shortfall == 0, last.amount < plan.monthly {
@@ -80,11 +94,11 @@ struct GoalSimulationPanel: View {
             } else {
                 Text("Não foi possível calcular a trajetória. Restaure o exemplo.")
             }
-            Text("Capacidade de aporte desconhecida. Este exemplo não consulta a renda nem as despesas.")
+            Text("A aba Orçamento usa previsões fictícias. Sua renda e suas despesas não são consultadas.")
                 .font(.callout).foregroundStyle(.secondary)
-            Spacer(minLength: 0)
+            if display != .budget { Spacer(minLength: 0) }
             HStack {
-                Button("Restaurar") { months = 6; monthly = 800; showRange = true; table = false }
+                Button("Restaurar") { months = 6; monthly = 800; showRange = true; display = .chart }
                 Button("6 × R$ 1.000") { months = 6; monthly = 1000 }
                 Button("8 × até R$ 800") { months = 8; monthly = 800 }
                 Spacer()

@@ -25,6 +25,7 @@ struct GoalSimulation {
     enum Problem: Error { case currency, reserve, amount, schedule, range }
 
     struct Result {
+        let currency: String
         let status: Status
         let points: [GoalPathPoint]
         let gap, shortfall: Decimal
@@ -90,13 +91,13 @@ struct GoalSimulation {
         var average = active.isEmpty ? 0 : gap / Decimal(active.count)
         var required = Decimal.zero
         NSDecimalRound(&required, &average, 2, .up)
-        return Result(status: status, points: points, gap: gap,
+        return Result(currency: currency, status: status, points: points, gap: gap,
                       shortfall: max(0, target - final.base), required: payments(required),
                       planned: payments(monthly),
                       affordable: active.isEmpty ? nil : capacity.map { $0 >= required })
     }
 
-    private static func valid(_ amount: Decimal) -> Bool {
+    static func valid(_ amount: Decimal) -> Bool {
         guard amount.isFinite, amount >= 0, amount < 10_000_000_000_000 else { return false }
         var input = amount, rounded = Decimal.zero
         NSDecimalRound(&rounded, &input, 2, .plain)
