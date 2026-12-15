@@ -2,6 +2,40 @@
 
 **Bloqueada para homologação.** A00–B11 cobrem a implementação local para macOS. A base é `49b116e7e6c091e7490be81611fe156655e074c8` em `feat/apple-native`, com alterações ainda sem commit no primeiro ensaio. O executável Release daquele ensaio tem SHA-256 `d5a1709b370c8880aa0789cd4338ad8666e9faf48be1e43323017068dd8326fe`. Repetir as verificações para qualquer nova revisão.
 
+## B12 · Rodada 11 em 15/12/2026
+
+**Bloqueada para liberação.** Base `c4388b8`, macOS 27.2.1 arm64, Xcode 27.2 (27B52), simuladores iPhone 18 Pro e iPad Pro 13″ M5 com iOS 27.2. O diff de `f2724da` até esta base contém apenas este registro. A rodada 10 documenta os três builds Release e as suítes do Xcode, sem mudança de código desde então. Reexecutei o núcleo via SwiftPM com 517 testes aprovados. Nesta rodada compilei cópias Debug com identificadores próprios e entradas de teste temporárias. O app instalado ficou intacto.
+
+### A06–A11 · Sessão HTTPS local
+
+Usei as rotas originais de autenticação e contas, Express com TLS em 127.0.0.1 e PostgreSQL 17 descartável por socket Unix. Nenhum job ou servidor pessoal. O processo de teste usou a configuração de cookie de produção em ambiente isolado, com segredos efêmeros e usuários fictícios. Apenas um novo simulador descartável de iPhone confiou na autoridade local. O servidor, o banco e o simulador foram encerrados e o simulador descartável foi excluído.
+
+- O login de A emitiu cookie Secure e HttpOnly. Após expirar o acesso de quatro segundos, duas consultas concorrentes a contas receberam 401. Uma única renovação recebeu o cookie anterior e devolveu outro, diferente, com ambos os atributos. As duas consultas e a leitura da tela responderam 200 com o novo cookie. A tela mostrou R$ 100 e US$ 20 separados.
+- A saída usou o cookie novo. O login de B chegou sem cookie de A. A tela mostrou lista vazia. Após as duas saídas, a base tinha três registros de renovação e zero ativos. A entrada foi programática via SessionStore. Este teste local não comprova o servidor de homologação, a autenticação do proprietário ou o Keychain físico.
+
+### Navegação, recuperação e texto ampliado
+
+| Ensaio | Evidência e limites |
+|---|---|
+| Mac · A09, B05 e extrato | AppNavigation, CurrencyDisplay, FinanceViews e MacCommands em janela de teste com login e saída programáticos. O servidor HTTP fictício registrou uma renovação para dois 401. A tela inicial exibiu receitas 100, despesas 40 e saldo 60. Eventos de teclado enviados à própria janela abriram Contas (⌘2), Lançamentos (⌘3) e Carteira (⌘4). Contas separou 100 BRL e 20 USD sem PTAX. Cliques locais em Próxima e Anterior alternaram a transferência de 10 e a despesa de 29/02/2024. O lançamento de transferência indicou moeda não informada. Após a troca de sessão, ⌘2 mostrou a lista vazia de B. |
+| Mac · M1 | Com a carteira dentro da navegação, falha 503 da avaliação preservou o CDB de R$ 90. O clique local em Tentar novamente trouxe subtotal de R$ 120 e duas posições sem marcação. Uma consulta de investimentos e duas avaliações. Peso e proposta ausentes na área inspecionada. |
+| iPhone · CDB | O executor de XCUITest voltou a travar antes do login. Na cópia que inicia em Carteira, usei o ScrollView existente com deslocamentos programáticos e espera de 850 ms por posição, texto de acessibilidade M e resposta parcial desde a primeira consulta. A linha do CDB e R$ 90 aparecem inteiros no topo, o subtotal e o aviso completos na posição seguinte e o resumo fiscal no fim. Não observei truncamento permanente nessa sequência. Continua pendente repetir por gesto após a recuperação do erro. |
+| iPad · A09 | Em um host de 900 pt de altura, alternar largura e classe de tamanho de 1.000 pt regular para 390 pt compacta e voltar preservou Carteira e o CDB de R$ 90. A avaliação fica parcialmente sob as abas na captura compacta. O ensaio não cobre Split View real nem a rolagem nessa largura. |
+
+### Tempo de entrada e atualização
+
+Dez pares por destino, um destino por vez. No Mac e nos dois simuladores, usei as mesmas rotas reais de login, resumo e fluxo em servidor descartável HTTP local, com PostgreSQL e dados fictícios. O painel usou 100 BRL e 20 USD, taxa fixa 5, receita 100 e despesa 40. Os 30 logins, 30 saídas, 60 consultas de resumo e 60 de fluxo responderam 200. Não houve consulta externa de PTAX.
+
+| Destino | Entrada mediana / máxima (ms) | Atualização mediana / máxima (ms) |
+|---|---:|---:|
+| Mac | 94,24 / 109,98 | 26,20 / 33,99 |
+| iPhone | 94,03 / 324,08 | 26,53 / 44,63 |
+| iPad | 81,53 / 131,21 | 17,83 / 42,58 |
+
+Relógio monotônico desde a chamada de signIn ou a troca de identidade de OverviewScreen até os dois eventos onAppear dos cartões e do gráfico. Inclui autenticação na entrada e consultas no loopback. Exclui digitação, navegação externa ao painel e apresentação física do quadro. Estes números Debug não são comparáveis aos de montagem isolada da rodada 10 nem definem meta de produção.
+
+**Reprodução e pendências.** O kit local `Dinheiro-B12-c4388b8.zip` reúne os roteiros, amostras, capturas sintéticas e contagens sanitizadas. Seguem pendentes a validação no servidor HTTPS de homologação com conta descartável, biometria e Keychain em aparelho, VoiceOver falado, teclado desde o formulário até a saída, Split View real e verificações de rolagem indicadas acima. Não liberar o piloto.
+
 ## B12 · Rodada 10 em 15/12/2026
 
 **Bloqueada para liberação.** Código `f2724da`, macOS 27.2.1 arm64, Xcode 27.2 (27B52), iPhone 18 Pro e iPad Pro 13″ M5 simulados com iOS 27.2. Dados fictícios. Sem uso do servidor pessoal. Esta rodada não altera o aplicativo instalado.
