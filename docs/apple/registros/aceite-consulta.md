@@ -2,6 +2,43 @@
 
 **Bloqueada para homologação.** A00–B11 cobrem a implementação local para macOS. A base é `49b116e7e6c091e7490be81611fe156655e074c8` em `feat/apple-native`, com alterações ainda sem commit no primeiro ensaio. O executável Release daquele ensaio tem SHA-256 `d5a1709b370c8880aa0789cd4338ad8666e9faf48be1e43323017068dd8326fe`. Repetir as verificações para qualquer nova revisão.
 
+## B12 · Rodada 10 em 15/12/2026
+
+**Bloqueada para liberação.** Código `f2724da`, macOS 27.2.1 arm64, Xcode 27.2 (27B52), iPhone 18 Pro e iPad Pro 13″ M5 simulados com iOS 27.2. Dados fictícios. Sem uso do servidor pessoal. Esta rodada não altera o aplicativo instalado.
+
+### Compilação e testes
+
+SwiftPM passou em 517 testes. Em Debug, o Xcode passou em 578 testes no Mac e 539 em cada simulador. Testes hospedados numa cópia de `git archive` com identificadores de pacote exclusivos para não substituir a instalação. Release compilou nos três destinos no checkout original, sem assinatura de distribuição. Com `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`, usar `swift test --package-path apps/ios` e repetir `xcodebuild -project apps/ios/Dinheiro.xcodeproj -scheme Dinheiro -destination "$DESTINO" -configuration Debug -parallel-testing-enabled NO test` e `-configuration Release CODE_SIGNING_ALLOWED=NO build` para cada destino, com DerivedData separado. O último comando substitui os parâmetros a partir de `-configuration`.
+
+### Matriz de consulta
+
+Nos dois simuladores, o XCUITest descartável `R10/testMatrix` percorreu o app em pt-BR com texto ampliado. Um servidor HTTP em 127.0.0.1 por destino respondeu com dados sintéticos. O servidor aceita login simulado e não verifica senha nem cookie Secure. Os testes finais passaram separadamente das medições, após interrupção inicial do executor no iPhone e uma tentativa no iPad que não passou do login. Não atribuí essas duas falhas ao produto.
+
+| Cenário | Evidência e limite |
+|---|---|
+| A06–A11 · Sessão | Nos dois simuladores, painel e fluxo receberam 401, um único POST de renovação respondeu 200 e as duas consultas passaram. Após logout de A e entrada de B, Contas mostrou a lista vazia sem o saldo de 100. |
+| B05 · Moedas | Nos dois simuladores, PTAX indisponível, contas de 100 BRL e 20 USD em grupos separados. O teste exigiu os dois valores e recusou 120 na tela de contas. |
+| Resumo e transferência | Saldo de 60 na interface dos dois simuladores. A captura do iPad mostra o gráfico de receitas 100 e despesas 40. O servidor enviou saldo 60, mas o cliente calcula a diferença. Extrato com transferência de 10. |
+| Extrato | Próxima abriu a página 2 com 29/02/2024. A data permaneceu na árvore de acessibilidade durante a rotação. Anterior voltou ao lançamento de 10. A captura durante a transição não comprova o layout estabilizado. |
+| M1 parcial e recuperação | Uma consulta de investimentos e duas avaliações por simulador. O primeiro 503 da avaliação preservou o CDB de R$ 90. Tentar novamente trouxe subtotal de R$ 120 e duas ausências. O XCUITest verificou a ausência de 999,99 e de proposta. A ausência de peso na área visível da avaliação foi conferida apenas nas capturas. |
+| M1 no Mac | O XCUITest do Mac expirou ao habilitar automação. Em NSHostingView 720 × 540 com PortfolioScreen e LoadStateView originais, o envio de eventos locais de mouse ao botão repetiu somente a avaliação. Uma carga de carteira e duas de avaliação. Capturas antes e depois confirmam CDB de R$ 90, falha seguida do subtotal de R$ 120 e duas ausências. O ensaio usa closures, sem detalhes adicionais da carteira ou sessão completa. |
+| B05 e A11 · Rede e expiração | Após travamento do executor de UI em uma nova rodada, usei um host descartável com SessionStore, FinanceRepository e AccountsScreen originais em cada simulador. Depois da primeira consulta, o servidor fechou o socket de escuta por sete segundos. A tela mostrou falha e Tentar novamente. Após reabrir a porta, remontar a tela recuperou 100 BRL e 20 USD. Na consulta seguinte, 401 em contas e na renovação encerrou a sessão e o host exibiu o aviso de expiração sem saldos. Não houve clique de recuperação neste ensaio nem desligamento do Wi-Fi. |
+| Acessibilidade | Texto ampliado `UICTContentSizeCategoryAccessibilityM` nos simuladores. Na captura `phone-recuperacao.png`, o cabeçalho encobre parcialmente a linha do CDB e os R$ 90,00. A presença do valor na árvore não comprova que ele fica inteiro ao rolar. Repetir com a rolagem estabilizada antes do aceite. Faltam VoiceOver falado, teclado de ponta a ponta no Mac e Split View no iPad. |
+
+### Medições de apresentação do painel
+
+Dez montagens e dez atualizações por destino em Release com testabilidade, usando a mesma massa em memória (100 BRL e 20 USD, taxa 5, receita 100 e despesa 40). Relógio monotônico da criação do host de OverviewScreen até os eventos onAppear dos cartões e do gráfico. Na atualização, troca de identidade como na barra do painel. O ensaio não mede login, rede, servidor ou a apresentação física do quadro. A rodada 8 partia do login e não é comparável.
+
+| Destino | Montagem mediana / máxima (ms) | Atualização mediana / máxima (ms) |
+|---|---:|---:|
+| Mac | 28,35 / 34,99 | 24,81 / 29,59 |
+| iPhone | 13,18 / 60,63 | 10,43 / 22,05 |
+| iPad | 13,77 / 106,31 | 11,41 / 20,98 |
+
+**Evidência local.** O kit `Dinheiro-B12-f2724da.zip` reúne capturas sintéticas, amostras de tempo, resultados por destino e os roteiros temporários. Não contém extratos reais ou credenciais pessoais.
+
+**Pendências de B12.** Homologação HTTPS com cookie Secure e conta descartável, autenticação do proprietário e Keychain em aparelho, matriz completa no Mac, acessibilidade, multitarefa do iPad e latência desde a entrada autenticada. Não liberar o piloto com estes resultados.
+
 ## B12 · Rodada 9 em 12/12/2026
 
 ### B05 · Conferência do valor por conta
