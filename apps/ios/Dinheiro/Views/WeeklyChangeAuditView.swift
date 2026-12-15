@@ -15,14 +15,29 @@ struct WeeklyChangeAuditView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Use uma planilha fictícia independente. Informe datas em AAAA-MM-DD e valores como 35,00 ou -2,50, sem milhar. Nada será salvo.")
                     .font(.callout).foregroundStyle(.secondary)
+                if history.flows != nil {
+                    Text("Informe aportes e gastos sem sinal. O cálculo subtrai os gastos. Use o ajuste da decomposição detalhada.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
                 Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 8) {
                     GridRow {
                         TextField("De", text: $reference.start)
                         TextField("Até", text: $reference.end)
                     }
-                    GridRow {
-                        TextField("Movimento de saldo", text: $reference.balance)
-                        TextField("Câmbio", text: $reference.fx)
+                    if history.flows != nil {
+                        GridRow {
+                            TextField("Aportes", text: $reference.inflow)
+                            TextField("Rendimento", text: $reference.earnings)
+                        }
+                        GridRow {
+                            TextField("Gastos", text: $reference.spending)
+                            TextField("Câmbio", text: $reference.fx)
+                        }
+                    } else {
+                        GridRow {
+                            TextField("Movimento de saldo", text: $reference.balance)
+                            TextField("Câmbio", text: $reference.fx)
+                        }
                     }
                     GridRow {
                         TextField("Ajuste de centavos", text: $reference.adjustment)

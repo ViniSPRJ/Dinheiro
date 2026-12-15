@@ -8,7 +8,16 @@ Em um ambiente descartável, configure separadamente os objetos JSON `DINHEIRO_W
 
 - Confira titular, universo, data, validade e valores de cada fonte. Trocar a moeda de uma fonte ou compensar dois erros de saldo deve impedir a comparação.
 - Com R$ 800 e US$ 100 a 5,00 no início e R$ 900 e US$ 100 a 5,20 no fim, espere R$ 100 de movimento e R$ 20 de câmbio. Em USD a variação é 13,08. Sem PTAX conferida, preserve os saldos nativos. Uma taxa enviada sem versão válida invalida a resposta.
-- Informe na referência local R$ 110 de movimento, R$ 10 de câmbio, zero de ajuste e R$ 120 de variação. O total coincide, mas as diferenças de −R$ 10 e +R$ 10 impedem a concordância. O movimento agregado ainda não distingue aporte, rendimento e gasto no histórico autenticado.
+- Informe na referência local R$ 110 de movimento, R$ 10 de câmbio, zero de ajuste e R$ 120 de variação. O total coincide, mas as diferenças de −R$ 10 e +R$ 10 impedem a concordância. Esse roteiro usa o histórico sem a lista de movimentos.
+
+### Conferência detalhada por lançamento
+
+Para separar as parcelas, inclua a lista `flows` tanto no histórico quanto na referência independente. O [teste da API](../../../apps/api/src/__tests__/weeklyHistory.integration.test.ts) contém os dois objetos. Cada linha traz `id`, `sourceId`, `owner`, `date`, `currency`, `kind`, `amount` e `version`. Use versões distintas, datas posteriores ao início até o fim inclusive e valores em texto com ponto e dois decimais. O servidor confere os dois conjuntos por ID e titular, omite o titular na resposta e confere o saldo de cada fonte.
+
+- `inflow` registra aporte externo. `earnings` admite perda. `spending` registra o valor positivo de uma saída, subtraído no cálculo. A classificação vem das evidências fictícias. Nenhuma diferença vira rendimento automaticamente.
+- `transfer` exige `destinationId` distinto e na mesma moeda. O principal pago de uma dívida reduz caixa e dívida. Juros devem aparecer como gasto separado. Transferências entre moedas permanecem fora deste ensaio.
+- Quando ambas as listas estão ausentes, a consulta original continua disponível. Se faltar apenas uma ou os dados divergirem, a API rejeita a consulta. Sem PTAX válida, consulte os valores nativos.
+- Em **Conferir parcelas da variação**, use aportes 150,00, rendimento 0,00, gastos 50,00, câmbio 20,00, ajuste 0,00 e total 120,00. Troque apenas aportes e gastos para 160,00 e 60,00. A conferência deve apontar as duas diferenças. Em USD, compare os valores arredondados por parcela à taxa final e o ajuste detalhado.
 
 ## Extrato (V2-02)
 

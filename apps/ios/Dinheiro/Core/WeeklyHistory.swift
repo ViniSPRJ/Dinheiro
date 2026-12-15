@@ -63,6 +63,7 @@ struct WeeklyHistory: Decodable, Sendable {
     }
 
     let before, after: Close
+    let flows: [WeeklyFlow]?
 
     func validated() throws -> Self {
         try before.validate()
@@ -71,6 +72,28 @@ struct WeeklyHistory: Decodable, Sendable {
         guard before.date < after.date, start.count == after.sources.count,
               after.sources.allSatisfy({ start[$0.id]?.kind == $0.kind && start[$0.id]?.currency == $0.currency })
         else { throw APIError.invalidResponse }
+        if let flows {
+            guard flows.count <= 10_000, Set(flows.map(\.id)).count == flows.count else {
+                throw APIError.invalidResponse
+            }
+            var net: [String: Decimal] = [:]
+            for flow in flows {
+                guard flow.valid, start[flow.sourceId]?.currency == flow.currency,
+                      before.date < flow.date, flow.date <= after.date else { throw APIError.invalidResponse }
+                if let destination = flow.destinationId {
+                    guard start[destination]?.currency == flow.currency else { throw APIError.invalidResponse }
+                    net[destination, default: 0] += flow.amount
+                    net[flow.sourceId, default: 0] -= flow.amount
+                } else {
+                    net[flow.sourceId, default: 0] += flow.kind == "spending" ? -flow.amount : flow.amount
+                }
+            }
+            for row in after.sources {
+                guard let first = start[row.id],
+                      net[row.id, default: 0] == (row.kind == "debt" ? first.amount - row.amount : row.amount - first.amount)
+                else { throw APIError.invalidResponse }
+            }
+        }
         return self
     }
 
