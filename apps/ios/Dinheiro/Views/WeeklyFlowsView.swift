@@ -30,7 +30,10 @@ struct WeeklyFlowsView: View {
                 line("Aportes", signed(breakdown.inflow))
                 line(breakdown.earnings < 0 ? "Rendimento (perda)" : "Rendimento", signed(breakdown.earnings))
                 line("Gastos subtraídos", "−" + Money(breakdown.spending).formatted(currency))
-                line("Câmbio", signed(breakdown.change.fx))
+                line("Câmbio sobre o saldo inicial", signed(breakdown.change.fx))
+                if history.hasExchange {
+                    line("Efeito das conversões à PTAX final", signed(breakdown.exchange))
+                }
                 line("Ajuste de centavos", signed(breakdown.adjustment))
                 Divider()
                 line("Total da variação", signed(breakdown.change.change), emphasized: true)
@@ -65,21 +68,86 @@ struct WeeklyFlowsView: View {
     }
 
     private func flowRow(_ flow: WeeklyFlow) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
+        let isExchange = flow.kind == "exchange"
+        return VStack(alignment: .leading, spacing: 2) {
+            if isExchange {
                 Text(Self.kindName(flow.kind))
-                Spacer(minLength: 8)
-                Text(Money(flow.amount).formatted(flow.currency))
-                    .monospacedDigit()
-            }
-            if let destination = flow.destinationId {
-                Text("De \(flow.sourceId) para \(destination) · sem efeito no total").font(.caption)
+                exchangeLegs(flow)
+                exchangeNotes(flow)
+            } else {
+                HStack {
+                    Text(Self.kindName(flow.kind))
+                    Spacer(minLength: 8)
+                    Text(Money(flow.amount).formatted(flow.currency))
+                        .monospacedDigit()
+                }
+                if let destination = flow.destinationId {
+                    Text("De \(flow.sourceId) para \(destination) · sem efeito no total").font(.caption)
+                }
             }
             Text("\(Self.displayDate(flow.date)) · \(flow.currency) · \(flow.id) · fonte \(flow.sourceId) · versão \(flow.version) · referência \(flow.referenceVersion)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// Pernas da conversão: origem e destino, na moeda de cada lado.
+    private func exchangeLegs(_ flow: WeeklyFlow) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            legLine("Origem", Money(flow.amount).formatted(flow.currency))
+            if let amount = flow.destinationAmount, let destinationCurrency = flow.destinationCurrency {
+                legLine("Destino · \(flow.destinationId ?? "—")", Money(amount).formatted(destinationCurrency))
+            } else {
+                legLine("Destino · \(flow.destinationId ?? "—")", "indisponível")
+            }
+        }
+    }
+
+    private func legLine(_ title: String, _ value: String) -> some View {
+        HStack {
+            Text(title)
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 8)
+            Text(value)
+                .monospacedDigit()
+        }
+        .font(.caption)
+    }
+
+    /// Taxa efetiva, comparação com a PTAX do fechamento posterior e tarifa, sem presumir custo zero.
+    private func exchangeNotes(_ flow: WeeklyFlow) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(effectiveRateText(flow))
+            Text(closeComparisonText(flow))
+                .foregroundStyle(.secondary)
+            Text(feeText(flow))
+                .foregroundStyle(.secondary)
+        }
+        .font(.caption)
+    }
+
+    private func effectiveRateText(_ flow: WeeklyFlow) -> String {
+        guard let effective = flow.effectiveRate else { return "Taxa efetiva indisponível." }
+        return "Taxa efetiva sem tarifas (BRL/USD) · \(Self.rate(effective))"
+    }
+
+    private func closeComparisonText(_ flow: WeeklyFlow) -> String {
+        let reference = "PTAX de fechamento em \(Self.displayDate(history.after.date))"
+        guard let closeRate = history.after.rate else {
+            return "\(reference) não conferida. Comparação indisponível."
+        }
+        let base = "\(reference) · \(Self.rate(closeRate)) BRL/USD."
+        guard let effective = flow.effectiveRate else { return base }
+        let difference = effective - closeRate
+        return base + " Diferença da taxa efetiva · " + (difference > 0 ? "+" : "") + Self.rate(difference) + " BRL/USD."
+    }
+
+    private func feeText(_ flow: WeeklyFlow) -> String {
+        if let feeId = flow.feeId {
+            return "Tarifa no lançamento \(feeId), já incluído em gastos."
+        }
+        return "Sem evidência de tarifa. O custo é desconhecido."
     }
 
     private func line(_ title: String, _ value: String, emphasized: Bool = false) -> some View {
@@ -105,8 +173,15 @@ struct WeeklyFlowsView: View {
         return "\(parts[2])/\(parts[1])/\(parts[0])"
     }
 
+    private static let locale = Locale(identifier: "pt_BR")
+
+    private static func rate(_ value: Decimal) -> String {
+        value.formatted(.number.precision(.fractionLength(4...8)).locale(locale))
+    }
+
     private static func kindName(_ kind: String) -> String {
         switch kind {
+        case "exchange": return "Conversão de moeda"
         case "transfer": return "Transferência interna"
         case "inflow": return "Aporte"
         case "earnings": return "Rendimento"

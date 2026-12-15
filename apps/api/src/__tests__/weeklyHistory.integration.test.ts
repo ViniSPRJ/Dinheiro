@@ -169,6 +169,91 @@ it.skipIf(process.env.DINHEIRO_FX_DISPOSABLE_DB !== 'true')(
       }
       expect((await withTransfer('loan', 'cash')).status).toBe(409);
 
+      // Both legs and the separately booked fee must reconcile in native currency.
+      const conversion = fixture(owner);
+      for (const pair of [conversion.history, conversion.proofs]) {
+        pair.after.sources.find(row => row.id === 'cash')!.amount = '468.00';
+        pair.after.sources.find(row => row.id === 'broker')!.amount = '200.00';
+      }
+      const exchange = { ...cash, id: 'buy', kind: 'exchange', date: '2026-01-28', destinationId: 'broker',
+        amount: '530.00', destinationAmount: '100.00', feeId: 'fee', version: 'x1' };
+      const fee = { ...cash, id: 'fee', date: '2026-01-28', kind: 'spending', amount: '2.00', version: 'f1' };
+      type Row = { version: string; [key: string]: unknown };
+      const withExchange = (rows: Row[], checked: Row[] = rows.map(row => ({ ...row, version: 'r-' + row.version })),
+        pair = conversion) => {
+        configure({ ...pair.history, flows: rows }, { ...pair.proofs, flows: checked });
+        return get(owner);
+      };
+      const converted = await withExchange([exchange, fee], [
+        { ...cash, id: 'fee', date: '2026-01-28', kind: 'spending', amount: '2.00', version: 'rf' },
+        { ...cash, id: 'buy', date: '2026-01-28', kind: 'exchange', destinationId: 'broker',
+          amount: '530.00', destinationAmount: '100.00', feeId: 'fee', version: 'rx' },
+      ]);
+      expect(converted.status).toBe(200);
+      expect(converted.body.data).toMatchObject({
+        after: { brl: '268.00', usd: '200.00' },
+        flows: [
+          { id: 'buy', sourceId: 'cash', destinationId: 'broker', kind: 'exchange', amount: '530.00',
+            destinationAmount: '100.00', feeId: 'fee', version: 'x1', referenceVersion: 'rx' },
+          { id: 'fee', kind: 'spending', amount: '2.00', referenceVersion: 'rf' },
+        ],
+      });
+      expect(converted.text).not.toContain(owner);
+      for (const row of converted.body.data.flows) expect(row).not.toHaveProperty('owner');
+      // An expense is not implicitly a fee just because its date and account match.
+      expect((await withExchange([{ ...exchange, feeId: undefined }, fee])).status).toBe(200);
+      for (const invalid of [
+        { destinationId: undefined }, { destinationId: 'cash' }, { destinationAmount: undefined },
+        { destinationAmount: '0.00' }, { destinationAmount: '-100.00' }, { destinationAmount: '100.001' },
+        { destinationAmount: '99.99' }, { feeId: 'unknown' }, { feeId: 'buy' },
+      ]) {
+        expect((await withExchange([{ ...exchange, ...invalid }, fee])).status, JSON.stringify(invalid)).toBe(409);
+      }
+      for (const mismatch of [{ destinationAmount: '101.00' }, { feeId: undefined }]) {
+        expect((await withExchange([exchange, fee], [
+          { ...exchange, ...mismatch, version: 'rx' }, { ...fee, version: 'rf' },
+        ])).status).toBe(409);
+      }
+      for (const invalid of [
+        { date: '2026-01-27' }, { kind: 'earnings', amount: '-2.00' },
+        { feeId: 'buy' }, { destinationAmount: '2.00' },
+      ]) {
+        expect((await withExchange([exchange, { ...fee, ...invalid }])).status, JSON.stringify(invalid)).toBe(409);
+      }
+      // Two purchases add up to the correct balances but cannot share one fee.
+      const half = { ...exchange, amount: '265.00', destinationAmount: '50.00' };
+      expect((await withExchange([half, { ...half, id: 'buy2', version: 'x2' }, fee])).status).toBe(409);
+      for (const invalid of ['same currency', 'debt']) {
+        const altered = structuredClone(conversion);
+        for (const pair of [altered.history, altered.proofs]) {
+          for (const side of [pair.before, pair.after]) {
+            const broker = side.sources.find(row => row.id === 'broker')!;
+            if (invalid === 'same currency') broker.currency = 'BRL';
+            else {
+              broker.kind = 'debt';
+              broker.amount = side === pair.before ? '200.00' : '100.00';
+            }
+          }
+        }
+        expect((await withExchange([exchange, fee], undefined, altered)).status, invalid).toBe(409);
+      }
+
+      const sale = fixture(owner);
+      for (const pair of [sale.history, sale.proofs]) {
+        pair.after.sources.find(row => row.id === 'broker')!.amount = '80.00';
+      }
+      const sell = { ...exchange, sourceId: 'broker', destinationId: 'cash', currency: 'USD',
+        amount: '20.00', destinationAmount: '100.00', feeId: undefined };
+      const reverse = await withExchange([sell], undefined, sale);
+      expect(reverse.status).toBe(200);
+      expect(reverse.body.data.after).toMatchObject({ brl: '900.00', usd: '80.00' });
+      configure({ ...sale.history, flows: [sell], after: { ...sale.history.after, ptax: null } },
+        { ...sale.proofs, flows: [{ ...sell, version: 'checked-sale' }], after: { ...sale.proofs.after, ptax: null } });
+      const unpriced = await get(owner);
+      expect(unpriced.status).toBe(200);
+      expect(unpriced.body.data.after).toMatchObject({ brl: '900.00', usd: '80.00', rate: null });
+      expect(unpriced.body.data.flows[0]).toMatchObject({ amount: '20.00', destinationAmount: '100.00' });
+
       configure({ ...history, after: { ...history.after, ptax: null } },
         { ...proofs, after: { ...proofs.after, ptax: null } });
       const native = await get(owner);

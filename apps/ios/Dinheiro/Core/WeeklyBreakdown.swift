@@ -6,6 +6,7 @@ struct WeeklyBreakdown {
     let earnings: Decimal
     let spending: Decimal
     let adjustment: Decimal
+    let exchange: Decimal
 
     static func make(_ start: ClosingPoint, _ end: ClosingPoint, currency: String,
                      inflow: Decimal, earnings: Decimal, spending: Decimal) -> WeeklyBreakdown? {
@@ -33,7 +34,7 @@ struct WeeklyBreakdown {
         guard validCents(displayed.0), validCents(displayed.1), validCents(displayed.2),
               validCents(adjustment) else { return nil }
         return WeeklyBreakdown(change: change, inflow: displayed.0, earnings: displayed.1,
-                               spending: displayed.2, adjustment: adjustment)
+                               spending: displayed.2, adjustment: adjustment, exchange: 0)
     }
 
     private static func validCents(_ value: Decimal) -> Bool {

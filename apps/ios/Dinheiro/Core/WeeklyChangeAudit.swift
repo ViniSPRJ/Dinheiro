@@ -10,6 +10,7 @@ struct WeeklyChangeAudit {
         var inflow = ""
         var earnings = ""
         var spending = ""
+        var exchange = ""
         var fx = ""
         var adjustment = ""
         var change = ""
@@ -45,8 +46,8 @@ struct WeeklyChangeAudit {
               reference.currency == currency else { throw Problem.scope }
         let actual: ClosingChange
         let actualAdjustment: Decimal
-        let movement: Decimal
-        let components: [Row]
+        var movement: Decimal
+        var components: [Row]
         if history.flows != nil {
             guard let detail = history.breakdown(currency: currency) else { throw Problem.unavailable }
             guard let inflow = Self.amount(reference.inflow), inflow >= 0,
@@ -60,6 +61,11 @@ struct WeeklyChangeAudit {
                 Row(id: "Rendimento", actual: detail.earnings, reference: earnings),
                 Row(id: "Gastos", actual: detail.spending, reference: spending)
             ]
+            if history.hasExchange {
+                guard let exchange = Self.amount(reference.exchange) else { throw Problem.format }
+                movement += exchange
+                components.append(Row(id: "Efeito das conversões", actual: detail.exchange, reference: exchange))
+            }
         } else {
             guard let aggregate = history.change(currency: currency) else { throw Problem.unavailable }
             guard let balance = Self.amount(reference.balance) else { throw Problem.format }
