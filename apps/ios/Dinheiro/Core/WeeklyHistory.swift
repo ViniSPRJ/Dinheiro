@@ -34,7 +34,7 @@ struct WeeklyHistory: Decodable, Sendable {
                   exact(rate, digits: 8), rate > 0, rate < 1_000_000 else { return false }
             // Legacy responses can attest only to a publication on the closing date.
             if rateCalendar == nil { return rateDate == date }
-            return date.hasPrefix("2026-") && rateCalendar == PTAXCalendar.version
+            return rateCalendar == PTAXCalendar.version(for: date)
         }
 
         fileprivate func validate() throws {

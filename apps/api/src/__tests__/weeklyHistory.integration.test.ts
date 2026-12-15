@@ -129,6 +129,40 @@ it.skipIf(process.env.DINHEIRO_FX_DISPOSABLE_DB !== 'true')(
         });
       }
 
+      // Historical closes use the publication calendar for the closing date.
+      const archiveVersion = 'BR-1994-2025-v1';
+      for (const [start, end, publication, proofDate, proofRate, verified] of [
+        ['2025-12-18', '2025-12-21', '2025-12-19', '2025-12-19', '5.20', true],
+        ['2025-02-27', '2025-03-04', '2025-02-28', '2025-02-28', '5.20', true],
+        ['2025-12-18', '2025-12-22', '2025-12-22', '2025-12-22', '5.20', true],
+        ['2025-12-18', '2025-12-22', '2025-12-19', '2025-12-19', '5.20', false],
+        ['2025-12-18', '2025-12-21', '2025-12-19', null, null, false],
+        ['2025-12-18', '2025-12-21', '2025-12-19', '2025-12-18', '5.20', false],
+        ['2025-12-18', '2025-12-21', '2025-12-19', '2025-12-19', '5.21', false],
+      ] as const) {
+        const pair = fixture(owner);
+        for (const side of ['before', 'after'] as const) {
+          const date = side === 'before' ? start : end;
+          pair.history[side].date = pair.proofs[side].date = date;
+          for (const source of pair.history[side].sources) {
+            source.asOf = source.validThrough = date;
+          }
+        }
+        pair.history.before.ptax.date = pair.proofs.before.ptax.date = start;
+        pair.history.after.ptax.date = publication;
+        const ptax = proofDate ? { date: proofDate, version: 'checked-historical', rate: proofRate } : null;
+        configure(pair.history, { before: pair.proofs.before, after: { ...pair.proofs.after, ptax } });
+        const response = await get(owner);
+        expect(response.status).toBe(200);
+        expect(response.body.data.before).toMatchObject({ date: start, rateDate: start, rateCalendar: archiveVersion });
+        expect(response.body.data.after, JSON.stringify({ end, publication, proofDate, proofRate })).toMatchObject({
+          date: end, brl: '900.00', usd: '100.00',
+          rate: verified ? expect.stringMatching(/^5\.20*$/) : null,
+          rateDate: verified ? publication : null,
+          rateCalendar: verified ? archiveVersion : null,
+        });
+      }
+
       const conflicting = fixture(owner);
       for (const pair of [conflicting.history, conflicting.proofs]) {
         pair.after.date = '2026-01-25';

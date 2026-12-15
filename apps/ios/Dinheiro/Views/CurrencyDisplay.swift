@@ -120,6 +120,22 @@ private struct PTAXLookup: View {
         case loading, failed, ready(PTAX?)
     }
 
+    @ViewBuilder
+    private func previousNotice(_ quote: PTAX, day: String, shown: String) -> some View {
+        if let version = PTAXCalendar.version(for: day) {
+            if PTAXCalendar.expected(day) == quote.date {
+                Text("Dia sem publicação prevista · \(version)").foregroundStyle(.secondary)
+                Text("Última publicação em \(shown)")
+            } else {
+                Text("Falta a publicação esperada para \(CivilDate.display(PTAXCalendar.expected(day)) ?? day).")
+                Text("Cotação de \(shown) apenas para consulta.").foregroundStyle(.secondary)
+            }
+        } else {
+            Text("Data fora do calendário verificado.").foregroundStyle(.secondary)
+            Text("Cotação de \(shown) apenas para consulta.")
+        }
+    }
+
     var body: some View {
         let calendar = CivilDate.saoPaulo
         let first = calendar.date(from: DateComponents(year: 1994, month: 7, day: 1))!
@@ -140,8 +156,7 @@ private struct PTAXLookup: View {
                 case .ready(let quote):
                     if let quote, let date = CivilDate.display(quote.date) {
                         if quote.date != day {
-                            Text("Sem cotação na data selecionada.").foregroundStyle(.secondary)
-                            Text("Última publicação anterior em " + date)
+                            previousNotice(quote, day: day, shown: date)
                         } else {
                             Text("Fechamento de " + date)
                         }

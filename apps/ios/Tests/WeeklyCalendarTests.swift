@@ -5,20 +5,17 @@ import Testing
 #else
 @testable import Dinheiro
 #endif
-// Contrato: WeeklyHistory decodifica rateCalendar opcional. Fechamento em dia
-// não útil exige a taxa do dia útil anterior com calendário BR-2026-v1: domingo
-// 2026-02-01 usa 2026-01-30; Carnaval 2026-02-17 usa 2026-02-13. validated()
-// lança e change fica nil com versão ausente/inválida, publicação antiga, data
-// futura, domingo com taxa de domingo, dia útil com taxa anterior e anterior
-// fora de 2026. Dia útil com taxa exata segue válido sem calendário; sem taxa
-// nem calendário os saldos ficam preservados.
+
+// Publicações anteriores exigem o calendário da data de fechamento.
+// Respostas legadas sem calendário só comprovam uma publicação exata.
+private let historico = "BR-1994-2025-v1"
 private func fonte(_ id: String, _ moeda: String, _ valor: String) -> String {
-    "{\"id\":\"\(id)\",\"kind\":\"asset\",\"currency\":\"\(moeda)\",\"version\":\"v1\",\"asOf\":\"2025-12-01\",\"validThrough\":\"2026-12-31\",\"amount\":\"\(valor)\"}"
+    "{\"id\":\"\(id)\",\"kind\":\"asset\",\"currency\":\"\(moeda)\",\"version\":\"v1\",\"asOf\":\"1994-07-01\",\"validThrough\":\"2027-01-31\",\"amount\":\"\(valor)\"}"
 }
-private func ptax(_ rate: String, _ data: String, versao: String? = "q1", calendario: Bool = true) -> String {
+private func ptax(_ rate: String, _ data: String, versao: String? = "q1", calendario: String? = "BR-2026-v1") -> String {
     var p = "\"rate\":\"\(rate)\",\"rateDate\":\"\(data)\""
     if let versao { p += ",\"rateVersion\":\"\(versao)\"" }
-    if calendario { p += ",\"rateCalendar\":\"BR-2026-v1\"" }
+    if let calendario { p += ",\"rateCalendar\":\"\(calendario)\"" }
     return p
 }
 private func lado(_ date: String, _ brl: String, _ p: String, _ fontes: [String]) -> String {
@@ -29,7 +26,7 @@ private func lado(_ date: String, _ brl: String, _ p: String, _ fontes: [String]
 }
 private let cashAntes = [fonte("cash", "BRL", "1000.00")]
 private let cashDepois = [fonte("cash", "BRL", "900.00")]
-private let antesUtil = lado("2026-01-23", "1000.00", ptax("5.00", "2026-01-23", calendario: false), cashAntes)
+private let antesUtil = lado("2026-01-23", "1000.00", ptax("5.00", "2026-01-23", calendario: nil), cashAntes)
 private func exemplo(_ antes: String, _ depois: String) -> Data {
     Data("{\"before\":\(antes),\"after\":\(depois)}".utf8)
 }
@@ -76,7 +73,7 @@ private func falhaEsperada(_ f: () throws -> Any) { do { _ = try f(); Issue.reco
     falhaEsperada { try JSONDecoder().decode(WeeklyHistory.self, from: exemplo(antesUtil, depois)).validated() }
 }
 @Test func ptaxAnoNovoUsaUltimaPublicacaoConfirmada() throws {
-    let antes = lado("2025-12-31", "1000.00", ptax("5.20", "2025-12-31", calendario: false), cashAntes)
+    let antes = lado("2025-12-31", "1000.00", ptax("5.20", "2025-12-31", calendario: nil), cashAntes)
     let depois = lado("2026-01-01", "900.00", ptax("5.20", "2025-12-31"), cashDepois)
     let model = try JSONDecoder().decode(WeeklyHistory.self, from: exemplo(antes, depois)).validated()
     #expect(model.change(currency: "USD")?.fx == 0)
@@ -85,20 +82,62 @@ private func falhaEsperada(_ f: () throws -> Any) { do { _ = try f(); Issue.reco
 @Test func ptaxNaoExtrapolaCalendarioNemAceitaDuasTaxasParaUmaPublicacao() throws {
     let start = lado("2026-01-30", "1000.00", ptax("5.00", "2026-01-30"), cashAntes)
     let quote = ptax("5.00", "2026-01-30")
-    for invalid in [ptax("5.01", "2026-01-30"), ptax("5.00", "2026-01-30", calendario: false),
+    for invalid in [ptax("5.01", "2026-01-30"), ptax("5.00", "2026-01-30", calendario: nil),
                     quote.replacing("BR-2026-v1", with: "BR-2026-v9")] {
         let end = lado("2026-02-01", "900.00", invalid, cashDepois)
         let model = try JSONDecoder().decode(WeeklyHistory.self, from: exemplo(start, end))
         #expect(throws: Error.self) { try model.validated() }
         #expect(model.change(currency: "BRL") == nil)
     }
-    let previous = lado("2025-12-19", "1000.00", "", cashAntes)
-    let outside = lado("2025-12-21", "900.00", ptax("5.00", "2025-12-19"), cashDepois)
-    falhaEsperada { try JSONDecoder().decode(WeeklyHistory.self, from: exemplo(previous, outside)).validated() }
 }
+
+private func fechamentoHistorico(_ date: String, _ publication: String, calendar: String?) throws -> WeeklyHistory {
+    let start = lado("1994-07-01", "1000.00", ptax("1.00", "1994-07-01", calendario: historico), cashAntes)
+    let end = lado(date, "900.00", ptax("5.00", publication, calendario: calendar), cashDepois)
+    return try JSONDecoder().decode(WeeklyHistory.self, from: exemplo(start, end))
+}
+
+@Test func ptaxHistoricaAceitaPublicacaoDeSextaNoDomingo() throws {
+    let history = try fechamentoHistorico("2025-12-21", "2025-12-19", calendar: historico).validated()
+    #expect(history.after.expectedRateDate == "2025-12-19")
+    #expect(history.change(currency: "USD")?.after == 180)
+}
+
+@Test func ptaxHistoricaExigeVersaoEPublicacaoCorretas() throws {
+    let invalid: [(String, String, String?)] = [
+        ("2025-12-21", "2025-12-19", "BR-2026-v1"),
+        ("2025-12-21", "2025-12-19", nil),
+        ("2025-12-21", "2025-12-18", historico),
+        ("2025-12-21", "2025-12-21", historico),
+        ("2025-12-22", "2025-12-19", historico)
+    ]
+    for (date, publication, calendar) in invalid {
+        let history = try fechamentoHistorico(date, publication, calendar: calendar)
+        #expect(throws: Error.self) { try history.validated() }
+        #expect(history.change(currency: "USD") == nil)
+    }
+}
+
+@Test func ptaxHistoricaAceitaExataLegada() throws {
+    let history = try fechamentoHistorico("2025-12-19", "2025-12-19", calendar: nil).validated()
+    #expect(history.change(currency: "USD")?.after == 180)
+}
+
+@Test func ptaxForaDeCoberturaExigeExataSemCalendario() throws {
+    let date = "2027-01-04"
+    let exact = try fechamentoHistorico(date, date, calendar: nil).validated()
+    #expect(exact.change(currency: "USD")?.after == 180)
+    for calendar in [historico, "BR-2026-v1"] {
+        let model = try fechamentoHistorico(date, date, calendar: calendar)
+        #expect(throws: Error.self) { try model.validated() }
+    }
+    let stale = try fechamentoHistorico(date, "2026-12-31", calendar: nil)
+    #expect(throws: Error.self) { try stale.validated() }
+}
+
 @Test func exataDiaUtilSemCalendarioValida() throws {
     // Sexta 2026-01-30 com a taxa exata do dia segue válida sem rateCalendar.
-    let depois = lado("2026-01-30", "900.00", ptax("5.20", "2026-01-30", calendario: false), cashDepois)
+    let depois = lado("2026-01-30", "900.00", ptax("5.20", "2026-01-30", calendario: nil), cashDepois)
     let h = try JSONDecoder().decode(WeeklyHistory.self, from: exemplo(antesUtil, depois))
     _ = try h.validated()
     #expect(h.change(currency: "BRL") != nil)
@@ -110,3 +149,33 @@ private func falhaEsperada(_ f: () throws -> Any) { do { _ = try f(); Issue.reco
     _ = try h.validated()
     #expect(h.change(currency: "BRL") == nil)
 }
+
+@Test func historicoPTAXRespeitaLimitesELacunasDoOlinda() {
+    for date in ["1996-01-11", "1996-04-10", "1997-08-28"] {
+        #expect(PTAXCalendar.expected(date) == date)
+    }
+    #expect(PTAXCalendar.version(for: "1994-06-30") == nil)
+    #expect(PTAXCalendar.expected("1994-07-03") == "1994-07-01")
+    #expect(PTAXCalendar.expected("2025-03-04") == "2025-02-28")
+    #expect(PTAXCalendar.expected("2024-11-20") == "2024-11-19")
+    #expect(PTAXCalendar.expected("2023-11-20") == "2023-11-20")
+}
+
+#if canImport(CryptoKit)
+import CryptoKit
+
+@Test func ptaxArquivoCompletoConfereComSGS1() throws {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = .gmt
+    var date = try #require(calendar.date(from: DateComponents(year: 1994, month: 7, day: 1)))
+    var hash = SHA256()
+    for _ in 0..<11_507 {
+        let civil = try #require(CivilDay(date: date, calendar: calendar))
+        let publication = PTAXCalendar.expected(civil.iso)
+        hash.update(data: Data((publication + "\n").utf8))
+        date = try #require(calendar.date(byAdding: .day, value: 1, to: date))
+    }
+    let digest = hash.finalize().map { String(format: "%02x", $0) }.joined()
+    #expect(digest == "8eca62b35eeebc6d074b89265ed6a16b782fdcaf743d451f1a9180dc2855fc9a")
+}
+#endif
