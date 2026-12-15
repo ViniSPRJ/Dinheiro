@@ -94,6 +94,55 @@ it.skipIf(process.env.DINHEIRO_FX_DISPOSABLE_DB !== 'true')(
       expect(success.text).not.toContain(owner);
       expect(success.body.data.flows).toBeNull();
 
+      const friday = '2026-01-30';
+      const sunday = '2026-02-01';
+      const monday = '2026-02-02';
+      const calendarClose = async (date: string, quoteDate: string, proofDate = quoteDate, proofRate = '5.20') => {
+        const pair = fixture(owner);
+        pair.history.after.date = date;
+        pair.proofs.after.date = date;
+        for (const source of pair.history.after.sources) {
+          source.asOf = date;
+          source.validThrough = date;
+        }
+        pair.history.after.ptax.date = quoteDate;
+        pair.proofs.after.ptax.date = proofDate;
+        pair.proofs.after.ptax.rate = proofRate;
+        configure(pair.history, pair.proofs);
+        const response = await get(owner);
+        expect(response.status).toBe(200);
+        expect(response.body.data.before.rateDate).toBe('2026-01-23');
+        expect(response.body.data.after).toMatchObject({ date, brl: '900.00', usd: '100.00' });
+        return response.body.data.after;
+      };
+      expect(await calendarClose(sunday, friday)).toMatchObject({
+        rate: expect.stringMatching(/^5\.20*$/), rateDate: friday, rateCalendar: 'BR-2026-v1',
+      });
+      // Missing an expected publication is different from a scheduled non-publication day.
+      for (const [date, quoteDate, proofDate, proofRate] of [
+        [sunday, '2026-01-29'], [sunday, monday], [sunday, sunday],
+        [sunday, friday, '2026-01-29'], [sunday, friday, friday, '5.21'], [monday, friday],
+      ]) {
+        const after = await calendarClose(date, quoteDate, proofDate, proofRate);
+        expect(after, JSON.stringify({ date, quoteDate, proofDate, proofRate })).toMatchObject({
+          rate: null, rateDate: null, rateCalendar: null,
+        });
+      }
+
+      const conflicting = fixture(owner);
+      for (const pair of [conflicting.history, conflicting.proofs]) {
+        pair.after.date = '2026-01-25';
+        pair.after.ptax.date = '2026-01-23';
+      }
+      for (const source of conflicting.history.after.sources) {
+        source.asOf = source.validThrough = conflicting.history.after.date;
+      }
+      configure(conflicting.history, conflicting.proofs);
+      const inconsistent = await get(owner);
+      expect(inconsistent.status).toBe(200);
+      expect(inconsistent.body.data.before).toMatchObject({ rate: null, brl: '800.00' });
+      expect(inconsistent.body.data.after).toMatchObject({ rate: null, brl: '900.00' });
+
       const cash = { sourceId: 'cash', owner, currency: 'BRL' };
       const deposit = { ...cash, id: 'deposit', date: '2026-01-24', kind: 'inflow', amount: '150.00', version: 'd1' };
       const expense = { ...cash, id: 'expense', date: '2026-01-30', kind: 'spending', amount: '50.00', version: 'e1' };

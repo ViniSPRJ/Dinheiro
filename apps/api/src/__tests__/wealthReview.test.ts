@@ -399,3 +399,13 @@ describe('reviewWealth: same source across closings', () => {
     expect(() => reviewWealth(prdInput('BRL'))).not.toThrow();
   });
 });
+
+it('never creates FX movement from two rates for a single publication', () => {
+  const friday = '2026-01-30';
+  const sunday = '2026-02-01';
+  const side = (date: string, value: string) =>
+    closing(date, [src(date, 'usd', 'asset', 'USD', '100.00')], rate(friday, value), 'none');
+  const input = { owner: OWNER, currency: 'BRL', before: side(friday, '5.00'), after: side(sunday, '5') };
+  expect(reviewWealth(input).comparison).toMatchObject({ status: 'complete', change: '0.00' });
+  expect(reviewWealth({ ...input, after: side(sunday, '5.10') }).comparison.status).toBe('not_comparable');
+});

@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
+import { ptaxCalendar } from './ptaxCalendar.js';
 import { explainFX } from './wealthFX.js';
 
 const Decimal = Prisma.Decimal.clone({ precision: 60 });
@@ -59,7 +60,7 @@ function close(input: Snapshot, owner: string, display: Currency) {
   });
   if (hasDebt && input.liabilities === 'none') throw new Error('Contradictory liabilities');
   const liabilitiesKnown = input.liabilities === 'none' || (input.liabilities === 'declared' && hasDebt);
-  const ptax = input.ptax?.date === input.date ? input.ptax : null;
+  const ptax = input.ptax?.date === ptaxCalendar(input.date).expected ? input.ptax : null;
   const native = { BRL: balances.BRL.toFixed(2), USD: balances.USD.toFixed(2) };
   const details = {
     date: input.date, version: input.version, currency: display, native,
@@ -85,14 +86,24 @@ function sameUniverse(a: Snapshot, b: Snapshot) {
   });
 }
 
+// One publication can anchor several closing dates, but cannot have two rates.
+function conflictingPublication(before: Snapshot, after: Snapshot) {
+  return !!(before.ptax && after.ptax &&
+    before.ptax.date === after.ptax.date &&
+    before.ptax.date === ptaxCalendar(before.date).expected &&
+    after.ptax.date === ptaxCalendar(after.date).expected &&
+    !new Decimal(before.ptax.rate).eq(after.ptax.rate));
+}
+
 // Pure contract for already scoped, normalized snapshots. No persistence or inference.
 export function reviewWealth(input: unknown) {
   const parsed = schema.safeParse(input);
   if (!parsed.success) throw new Error('Invalid wealth review');
   const data = parsed.data;
   if (data.before.date >= data.after.date) throw new Error('Invalid closing dates');
-  const before = close(data.before, data.owner, data.currency);
-  const after = close(data.after, data.owner, data.currency);
+  const conflicting = conflictingPublication(data.before, data.after);
+  const before = close(conflicting ? { ...data.before, ptax: null } : data.before, data.owner, data.currency);
+  const after = close(conflicting ? { ...data.after, ptax: null } : data.after, data.owner, data.currency);
   const reason = before.status !== 'complete' || after.status !== 'complete'
     ? 'incomplete' : !sameUniverse(data.before, data.after) ? 'universe_changed' : null;
   if (reason) return { before, after, comparison: { status: 'not_comparable' as const, reason } };
@@ -123,7 +134,7 @@ export function reconcileSources(closing: unknown, reference: unknown, currency:
   const review = close(input, owner, currency);
   const fx = independent.data.ptax;
   const needsFX = input.sources.some(item => item.currency !== currency);
-  const fxMatches = !needsFX || !!(fx && review.ptax && fx.date === input.date
+  const fxMatches = !needsFX || !!(fx && review.ptax && fx.date === review.ptax.date
     && new Decimal(fx.rate).eq(review.ptax.rate));
   const differences: string[] = [];
   for (const item of review.coverage) {
@@ -234,6 +245,7 @@ export function weeklyHistory(owner: string, history: unknown, references: unkno
   if (pair.before.date >= pair.after.date || !sameUniverse(pair.before, pair.after)) {
     throw new Error('Incompatible closings');
   }
+  const conflicting = conflictingPublication(pair.before, pair.after);
   function checked(item: Snapshot, proof: unknown) {
     const scope = close(item, owner, 'BRL');
     const evidence = reconcileSources(item, proof, 'BRL');
@@ -241,17 +253,20 @@ export function weeklyHistory(owner: string, history: unknown, references: unkno
         scope.coverage.some(row => row.state !== 'valid')) {
       throw new Error('Unverified sources');
     }
-    const verified = evidence.fxMatches && reconcileSources(item, proof, 'USD').fxMatches
+    const verified = !conflicting && evidence.fxMatches && reconcileSources(item, proof, 'USD').fxMatches
       ? scope.ptax : null;
     return {
       date: item.date, version: item.version, referenceVersion: evidence.referenceVersion,
       brl: scope.native.BRL, usd: scope.native.USD,
       rate: verified?.rate ?? null, rateDate: verified?.date ?? null,
       rateVersion: verified?.version ?? null,
+      rateCalendar: verified ? ptaxCalendar(item.date).version : null,
       sources: scope.coverage.map(({ id, kind, currency, amount, asOf, validThrough, version }) =>
         ({ id, kind, currency, amount, asOf, validThrough, version })),
     };
   }
-  return { before: checked(pair.before, proofs.before), after: checked(pair.after, proofs.after),
+  const before = checked(pair.before, proofs.before);
+  const after = checked(pair.after, proofs.after);
+  return { before, after,
     flows: checkedFlows(owner, pair.before, pair.after, pair.flows, proofs.flows) };
 }

@@ -14,7 +14,7 @@ struct WeeklyHistory: Decodable, Sendable {
 
     struct Close: Decodable, Sendable {
         let date, version, referenceVersion: String
-        let rateDate, rateVersion: String?
+        let rateDate, rateVersion, rateCalendar: String?
         let sources: [Source]
         private let local, foreign: Money
         private let quote: Money?
@@ -22,16 +22,25 @@ struct WeeklyHistory: Decodable, Sendable {
         var usd: Decimal { foreign.value }
         var rate: Decimal? { quote?.value }
         enum CodingKeys: String, CodingKey {
-            case date, version, referenceVersion, rateDate, rateVersion, sources
+            case date, version, referenceVersion, rateDate, rateVersion, rateCalendar, sources
             case local = "brl", foreign = "usd", quote = "rate"
+        }
+
+        var expectedRateDate: String { PTAXCalendar.expected(date) }
+
+        private var verifiedRate: Bool {
+            guard let rate else { return rateDate == nil && rateVersion == nil && rateCalendar == nil }
+            guard rateDate == expectedRateDate, rateVersion.map(key) == true,
+                  exact(rate, digits: 8), rate > 0, rate < 1_000_000 else { return false }
+            // Legacy responses can attest only to a publication on the closing date.
+            if rateCalendar == nil { return rateDate == date }
+            return date.hasPrefix("2026-") && rateCalendar == PTAXCalendar.version
         }
 
         fileprivate func validate() throws {
             guard validDay(date), key(version), key(referenceVersion), version != referenceVersion,
                   (1...10_000).contains(sources.count), Set(sources.map(\.id)).count == sources.count,
-                  (rate == nil && rateDate == nil && rateVersion == nil) ||
-                    (rateDate == date && rateVersion.map(key) == true &&
-                     rate.map { exact($0, digits: 8) && $0 > 0 && $0 < 1_000_000 } == true)
+                  verifiedRate
             else { throw APIError.invalidResponse }
             var totals: [String: Decimal] = [:]
             for row in sources {
@@ -68,6 +77,9 @@ struct WeeklyHistory: Decodable, Sendable {
     func validated() throws -> Self {
         try before.validate()
         try after.validate()
+        if let publication = before.rateDate, publication == after.rateDate, before.rate != after.rate {
+            throw APIError.invalidResponse
+        }
         let start = Dictionary(uniqueKeysWithValues: before.sources.map { ($0.id, $0) })
         guard before.date < after.date, start.count == after.sources.count,
               after.sources.allSatisfy({ start[$0.id]?.kind == $0.kind && start[$0.id]?.currency == $0.currency })
