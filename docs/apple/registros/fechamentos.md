@@ -11,9 +11,21 @@ O [serviço de revisão](../../../apps/api/src/services/wealthReview.ts) e a [de
 - A declaração de passivos exige ao menos uma dívida ou a confirmação explícita de ausência. Sem confirmação, mostrar ativos conhecidos e a lacuna. Uma dívida contradiz a declaração de ausência.
 - Para converter, exigir a PTAX de venda da publicação prevista e a conferência independente da data e do valor. Uma lacuna na série não comprova feriado.
 
-## Calendário BR-2026-v1
+## Calendário de publicações
 
-No histórico semanal, o [servidor](../../../apps/api/src/services/ptaxCalendar.ts) identifica a última publicação prevista até a data civil do fechamento. O [Mac](../../../apps/ios/Dinheiro/Core/PTAXCalendar.swift) refaz a verificação. Para uma publicação anterior, o app exige a versão do calendário e exibe a data efetiva. Fora dos fechamentos de 2026 continua valendo apenas a cotação exata. A simulação manual e os demais fluxos que exigem cotação exata permanecem inalterados.
+No histórico semanal, o [servidor](../../../apps/api/src/services/ptaxCalendar.ts) identifica a última publicação prevista até a data civil do fechamento. O [Mac](../../../apps/ios/Dinheiro/Core/PTAXCalendar.swift) refaz a verificação. Para uma publicação anterior, o app exige a versão do calendário e exibe a data efetiva. O calendário cobre fechamentos entre 01/07/1994 e 31/12/2026. Após o limite vale apenas a cotação exata, sem versão de calendário. Antes do início do real a consulta não é aceita. A simulação manual e os demais fluxos que exigem cotação exata permanecem inalterados.
+
+### Histórico BR-1994-2025-v1
+
+A referência vem da [série diária de venda SGS 1 do Banco Central](https://dadosabertos.bcb.gov.br/dataset/1-taxa-de-cambio---livre---dolar-americano-venda---diario), confrontada com as [datas do Olinda](https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoDolarPeriodo%28dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao%29?@dataInicial=%2707-01-1994%27&@dataFinalCotacao=%2712-31-2025%27&%24format=json&%24select=dataHoraCotacao). Dados públicos do BCB sob ODbL. A agenda registra somente os 311 dias de segunda a sexta sem publicação comum às duas séries. Entre 2001 e 2025 também conferimos cada dia contra a [planilha de feriados bancários da ANBIMA](https://www.anbima.com.br/feriados/). Para os anos anteriores, a agenda indica a última publicação histórica observada, sem atribuir motivo à ausência.
+
+**Divergências.** Em 15/12/2026 o Olinda retornou 7.910 linhas e 7.905 datas distintas. As datas repetidas contam uma vez para o calendário. A série SGS 1 tem 7.908 datas distintas, incluindo todas as do Olinda. Em 11/01/1996, 10/04/1996 e 28/08/1997 apenas o SGS registra publicação. Os três dias exigem taxa própria. Se ela faltar, suspender a conversão. A agenda não escolhe valores, não fornece cotação substituta nem resolve preços conflitantes.
+
+**Reprodução.** Consulte o [SGS 1 em JSON](https://api.bcb.gov.br/dados/serie/bcdata.sgs.1/dados?formato=json&dataInicial=01/07/1994&dataFinal=31/12/2000) também para os intervalos completos de 2001–2010, 2011–2020 e 2021–2025. Normalize o campo data em AAAA-MM-DD. Para cada um dos 11.507 dias de 01/07/1994 a 31/12/2025 em ordem, escreva a última data do SGS menor ou igual ao dia, seguida de LF, mesmo que se repita. O SHA-256 do resultado UTF-8 no [teste da API](../../../apps/api/src/__tests__/ptaxCalendar.test.ts) é `8eca62b35eeebc6d074b89265ed6a16b782fdcaf743d451f1a9180dc2855fc9a`. Os cálculos Swift e TypeScript coincidiram com a série em todos os dias. Para atualizar, comparar novamente as fontes, revisar exceções e versionar os dois calendários juntos.
+
+**Ensaio no Mac.** Em 04/03/2025 usar a publicação de 28/02/2025 com a versão histórica. Em 22/12/2025 rejeitar a taxa de 19/12/2025. Na consulta avulsa, uma observação anterior à publicação esperada é apenas informativa. A data do fechamento determina a versão, inclusive na virada do ano.
+
+### Agenda BR-2026-v1
 
 A agenda exclui fins de semana e as datas da [lista de feriados nacionais da ANBIMA de 2026](https://www.anbima.com.br/feriados/fer_nacionais/2026.asp). O [Comunicado BCB 44.603](https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?numero=44603&tipo=Comunicado) trata dos horários especiais. Quarta-feira de Cinzas e os dias 24 e 31 de dezembro seguem com publicação prevista. Uma data futura no calendário não comprova que a publicação ocorreu.
 
@@ -63,6 +75,6 @@ A função `reconcileSources` compara os saldos por fonte na moeda original. Uma
 
 Em Conciliação, escolha “Conferir patrimônio líquido…” e conclua a conferência atual. Em Resultado, abra “Simular com fechamento anterior…”. Escolha a data civil de São Paulo, informe os saldos por conta e as posições de fora da corretora e confirme que as fontes e moedas coincidem. A troca de data limpa os valores. Fechar a simulação descarta a base manual.
 
-O app usa as fontes atuais como modelo. A existência delas na data inicial não foi verificada. Esta simulação não vale como evidência do piloto. Sem PTAX exata para as duas datas, confira os saldos nativos e tente novamente. O calendário de 2026 se aplica apenas ao histórico conferido, fora desta simulação manual.
+O app usa as fontes atuais como modelo. A existência delas na data inicial não foi verificada. Esta simulação não vale como evidência do piloto. Sem PTAX exata para as duas datas, confira os saldos nativos e tente novamente. A regra de publicação anterior do histórico conferido não se aplica à simulação manual.
 
 O teste sintético em Swift reproduz os dois resultados acima e verifica que a mudança de saldo, o efeito cambial e o ajuste de arredondamento somam a variação exibida.

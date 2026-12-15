@@ -111,7 +111,7 @@ Para cada moeda de origem, usar saldo líquido inicial e final S0 e S1 e fatores
 
 O extrato contém uma entrada de R$ 150 e uma despesa de R$ 50. Em USD, a mudança dos saldos vale US$ 19,23 e o câmbio sobre os R$ 800 líquidos iniciais vale −US$ 6,15. Retirar a PTAX final deve ocultar ambos os totais finais convertidos. Nenhuma dessas taxas representa custo fiscal ou preço executável.
 
-O primeiro incremento do [contrato de câmbio](registros/contrato.md) permite ao usuário consultar uma data no Mac. Diferenciar a cotação exata de uma publicação anterior. A consulta isolada não substitui a série de fechamentos patrimoniais de V2-01. O histórico semanal de teste usa o [calendário de 2026](registros/fechamentos.md) e confere a publicação contra uma referência independente. Fora desse ano exige a data exata. A ampliação da cobertura, a atualização da agenda e a persistência versionada para o piloto continuam pendentes.
+O primeiro incremento do [contrato de câmbio](registros/contrato.md) permite ao usuário consultar uma data no Mac. Diferenciar a cotação exata de uma publicação anterior. A consulta isolada não substitui a série de fechamentos patrimoniais de V2-01. O histórico semanal de teste usa o [calendário de julho de 1994 a dezembro de 2026](registros/fechamentos.md) e confere a publicação contra uma referência independente. Após 2026 exige a data exata. A atualização da agenda e a persistência versionada para o piloto continuam pendentes.
 
 ### 2.3. Documentos
 

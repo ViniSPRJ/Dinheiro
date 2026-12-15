@@ -29,3 +29,22 @@ it('matches every BCB publication day through 2026-12-11 including the previous 
   const hash = createHash('sha256').update(observed.join('\n') + '\n').digest('hex');
   expect(hash).toBe('c363c5c129ceedaad3e57c52f5ea32f74c8601cbbca0e34e16504e6a3e50f40e');
 });
+
+// Captured independently from SGS 1. Each line is the last published day
+// through the requested civil day, including weekends. See fechamentos.md.
+it('matches all 11507 civil days in the 1994–2025 archive', () => {
+  const digest = createHash('sha256');
+  const versions = new Set<string | null>();
+  for (let ms = Date.parse('1994-07-01'); ms <= Date.parse('2025-12-31'); ms += 86_400_000) {
+    const date = new Date(ms).toISOString().slice(0, 10);
+    const { expected, version } = ptaxCalendar(date);
+    versions.add(version);
+    digest.update(expected + '\n');
+  }
+  expect([...versions]).toEqual(['BR-1994-2025-v1']);
+  expect(digest.digest('hex')).toBe('8eca62b35eeebc6d074b89265ed6a16b782fdcaf743d451f1a9180dc2855fc9a');
+});
+
+it.each(['1996-01-11', '1996-04-10', '1997-08-28'])('does not backfill a gap in Olinda on %s', date => {
+  expect(ptaxCalendar(date).expected).toBe(date);
+});
