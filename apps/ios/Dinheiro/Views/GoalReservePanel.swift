@@ -50,9 +50,18 @@ struct GoalReservePanel: View {
                             LabeledContent("Reserva", value: item.reserved.formatted(currency))
                             LabeledContent("Objetivo", value: item.target.formatted(currency))
                             LabeledContent("Aporte simulado", value: Money(plan.monthly).formatted(currency))
-                            Button("Rever hipótese") { projection = nil }
                         }
                         GoalReserveResult(plan: plan, result: result, currency: currency)
+                        ReviewedGoalEvidence(plan: plan, currency: currency) { projection = nil }
+                        GoalBudgetPanel(plan: plan, result: result, currency: currency)
+                        if alternative.isEmpty {
+                            GoalWatchPanel(plan: plan, snapshot: snapshot, load: load) {
+                                selection = ""
+                                clearInputs()
+                                self.snapshot = nil
+                                revision += 1
+                            }
+                        }
                         if result.points.count > 1 {
                             ReservePathView(plan: plan, result: result)
                         }

@@ -86,6 +86,10 @@ struct FinanceRepository: Sendable {
         return try ledger.validated()
     }
 
+    func weeklyHistory() async throws -> WeeklyHistory {
+        try await read("analytics/weekly-test-history")
+    }
+
     func quote() async throws -> PTAX { try await read("analytics/ptax") }
     func historicalQuote(on date: Date) async throws -> PTAX? {
         let day = PTAXHistory.key(for: date)

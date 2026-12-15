@@ -1,3 +1,4 @@
+import { weeklyTestHistory } from '../controllers/weeklyHistory.controller.js';
 import { ledgerReport } from '../controllers/wealthLedger.controller.js';
 import { currencyReport, quote, quoteHistory } from "../controllers/displayCurrency.controller.js";
 import { Router } from 'express';
@@ -8,6 +9,7 @@ const router = Router();
 
 // All routes require authentication
 router.use(authMiddleware);
+router.get('/weekly-test-history', weeklyTestHistory);
 router.get('/wealth-ledger', ledgerReport);
 // Test-only receipt review. Never fall back to the personal ledger.
 router.get("/receipt-test-history", (req, res, next) => {

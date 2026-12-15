@@ -162,3 +162,32 @@ export function reviewReconciledWealth(input: unknown, openingProof: unknown, cl
   }
   return { evidence, ...review };
 }
+
+// Test profile only. Bind both sets to the authenticated owner, never to a
+// request parameter. Verify the quote even when all sources use one currency.
+export function weeklyHistory(owner: string, history: unknown, references: unknown) {
+  const pair = z.object({ before: snapshot, after: snapshot }).strict().parse(history);
+  const proofs = z.object({ before: z.unknown(), after: z.unknown() }).strict().parse(references);
+  if (pair.before.date >= pair.after.date || !sameUniverse(pair.before, pair.after)) {
+    throw new Error('Incompatible closings');
+  }
+  function checked(item: Snapshot, proof: unknown) {
+    const scope = close(item, owner, 'BRL');
+    const evidence = reconcileSources(item, proof, 'BRL');
+    if (!evidence.nativeBalancesMatch || evidence.referenceVersion === item.version ||
+        scope.coverage.some(row => row.state !== 'valid')) {
+      throw new Error('Unverified sources');
+    }
+    const verified = evidence.fxMatches && reconcileSources(item, proof, 'USD').fxMatches
+      ? scope.ptax : null;
+    return {
+      date: item.date, version: item.version, referenceVersion: evidence.referenceVersion,
+      brl: scope.native.BRL, usd: scope.native.USD,
+      rate: verified?.rate ?? null, rateDate: verified?.date ?? null,
+      rateVersion: verified?.version ?? null,
+      sources: scope.coverage.map(({ id, kind, currency, amount, asOf, validThrough, version }) =>
+        ({ id, kind, currency, amount, asOf, validThrough, version })),
+    };
+  }
+  return { before: checked(pair.before, proofs.before), after: checked(pair.after, proofs.after) };
+}

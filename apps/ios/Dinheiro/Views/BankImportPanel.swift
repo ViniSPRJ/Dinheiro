@@ -103,9 +103,11 @@ struct BankImportPanel: View {
         case .choosing:
             Button("Revisar") { review() }.buttonStyle(.borderedProminent).disabled(accountId == nil || source.wholeMatch(of: /[a-z0-9_.-]{1,48}/) == nil)
         case .reviewing(let draft):
+            Button("Voltar para corrigir") { dismiss() }
             Button("Trocar conta") { back() }
             Button("Enviar para prévia") { preview(draft) }.buttonStyle(.borderedProminent)
         case .previewed(let draft, let result):
+            Button("Voltar para corrigir") { dismiss() }
             Button("Trocar conta") { back() }
             Button("Importar") { confirm(draft, batchId: result.batchId) }
                 .buttonStyle(.borderedProminent).disabled(!agreed || !canConfirm(result))
@@ -117,6 +119,7 @@ struct BankImportPanel: View {
     private func rows(_ draft: BankImportDraft, _ result: BankImportResult?) -> some View {
         List(Array(draft.rows.enumerated()), id: \.offset) { index, row in
             HStack {
+                Text("Linha \(index + 2)").font(.caption)
                 Text(row.date).monospacedDigit(); Text(row.description).lineLimit(2).help(row.description)
                 Spacer()
                 Text("\(row.amount) \(draft.currency)").monospacedDigit()

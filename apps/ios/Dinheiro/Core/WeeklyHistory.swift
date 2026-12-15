@@ -1,0 +1,81 @@
+import Foundation
+
+/// The server checks independent references. Recheck scope, dates and arithmetic
+/// on the wire before allowing the client to compare the two observations.
+struct WeeklyHistory: Decodable, Sendable {
+    struct Source: Decodable, Identifiable, Sendable {
+        let id, kind, currency, version, asOf, validThrough: String
+        private let value: Money
+        var amount: Decimal { value.value }
+        enum CodingKeys: String, CodingKey {
+            case id, kind, currency, version, asOf, validThrough, value = "amount"
+        }
+    }
+
+    struct Close: Decodable, Sendable {
+        let date, version, referenceVersion: String
+        let rateDate, rateVersion: String?
+        let sources: [Source]
+        private let local, foreign: Money
+        private let quote: Money?
+        var brl: Decimal { local.value }
+        var usd: Decimal { foreign.value }
+        var rate: Decimal? { quote?.value }
+        enum CodingKeys: String, CodingKey {
+            case date, version, referenceVersion, rateDate, rateVersion, sources
+            case local = "brl", foreign = "usd", quote = "rate"
+        }
+
+        fileprivate func validate() throws {
+            guard validDay(date), key(version), key(referenceVersion), version != referenceVersion,
+                  (1...10_000).contains(sources.count), Set(sources.map(\.id)).count == sources.count,
+                  (rate == nil && rateDate == nil && rateVersion == nil) ||
+                    (rateDate == date && rateVersion.map(key) == true &&
+                     rate.map { exact($0, digits: 8) && $0 > 0 && $0 < 1_000_000 } == true)
+            else { throw APIError.invalidResponse }
+            var totals: [String: Decimal] = [:]
+            for row in sources {
+                guard key(row.id), key(row.version), ["BRL", "USD"].contains(row.currency),
+                      ["asset", "debt", "portfolio"].contains(row.kind),
+                      validDay(row.asOf), validDay(row.validThrough),
+                      row.asOf <= date, date <= row.validThrough,
+                      row.amount >= 0, row.amount < 10_000_000_000_000, exact(row.amount, digits: 2)
+                else { throw APIError.invalidResponse }
+                totals[row.currency, default: 0] += row.kind == "debt" ? -row.amount : row.amount
+            }
+            guard brl == totals["BRL", default: 0], usd == totals["USD", default: 0] else {
+                throw APIError.invalidResponse
+            }
+        }
+
+        private func validDay(_ day: String) -> Bool {
+            day >= "1994-07-01" && CivilDay(serverDate: day)?.iso == day
+        }
+        private func key(_ value: String) -> Bool {
+            value.wholeMatch(of: /[A-Za-z0-9_@.:-]{1,128}/) != nil
+        }
+        private func exact(_ value: Decimal, digits: Int) -> Bool {
+            var input = value, result = Decimal.zero
+            NSDecimalRound(&result, &input, digits, .plain)
+            return value.isFinite && result == value
+        }
+        fileprivate var point: ClosingPoint { ClosingPoint(date: date, brl: brl, usd: usd, rate: rate) }
+    }
+
+    let before, after: Close
+
+    func validated() throws -> Self {
+        try before.validate()
+        try after.validate()
+        let start = Dictionary(uniqueKeysWithValues: before.sources.map { ($0.id, $0) })
+        guard before.date < after.date, start.count == after.sources.count,
+              after.sources.allSatisfy({ start[$0.id]?.kind == $0.kind && start[$0.id]?.currency == $0.currency })
+        else { throw APIError.invalidResponse }
+        return self
+    }
+
+    func change(currency: String) -> ClosingChange? {
+        guard (try? validated()) != nil else { return nil }
+        return ClosingChange.compare(before.point, after.point, currency: currency)
+    }
+}

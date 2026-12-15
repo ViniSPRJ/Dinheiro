@@ -28,7 +28,7 @@ struct FinanceViews: View {
             }
             #if os(macOS)
             .sheet(isPresented: $ledgerVisible) { WealthLedgerPanel(repository: repository) }
-            .sheet(isPresented: $weeklyDemo) { WeeklyPanel(loadReserves: repository.goalReserves) }
+            .sheet(isPresented: $weeklyDemo) { WeeklyPanel(loadReserves: repository.goalReserves, loadHistory: repository.weeklyHistory) }
             .sheet(isPresented: $reserveDemo) { ReservePreview() }
             .sheet(isPresented: $csvDemo) { StatementCSVPreview(repository: repository, onImported: { revision += 1 }) }
             .sheet(isPresented: $advisorDemo) { AdvisorPreview() }
