@@ -15,9 +15,26 @@ Em um ambiente descartável, configure separadamente os objetos JSON `DINHEIRO_W
 Para separar as parcelas, inclua a lista `flows` tanto no histórico quanto na referência independente. O [teste da API](../../../apps/api/src/__tests__/weeklyHistory.integration.test.ts) contém os dois objetos. Cada linha traz `id`, `sourceId`, `owner`, `date`, `currency`, `kind`, `amount` e `version`. Use versões distintas, datas posteriores ao início até o fim inclusive e valores em texto com ponto e dois decimais. O servidor confere os dois conjuntos por ID e titular, omite o titular na resposta e confere o saldo de cada fonte.
 
 - `inflow` registra aporte externo. `earnings` admite perda. `spending` registra o valor positivo de uma saída, subtraído no cálculo. A classificação vem das evidências fictícias. Nenhuma diferença vira rendimento automaticamente.
-- `transfer` exige `destinationId` distinto e na mesma moeda. O principal pago de uma dívida reduz caixa e dívida. Juros devem aparecer como gasto separado. Transferências entre moedas permanecem fora deste ensaio.
+- `transfer` exige `destinationId` distinto e na mesma moeda. O principal pago de uma dívida reduz caixa e dívida. Juros devem aparecer como gasto separado.
 - Quando ambas as listas estão ausentes, a consulta original continua disponível. Se faltar apenas uma ou os dados divergirem, a API rejeita a consulta. Sem PTAX válida, consulte os valores nativos.
 - Em **Conferir parcelas da variação**, use aportes 150,00, rendimento 0,00, gastos 50,00, câmbio 20,00, ajuste 0,00 e total 120,00. Troque apenas aportes e gastos para 160,00 e 60,00. A conferência deve apontar as duas diferenças. Em USD, compare os valores arredondados por parcela à taxa final e o ajuste detalhado.
+
+### Conversões entre contas próprias (V2-03 e V2-04)
+
+Use uma linha `exchange` nas duas listas para vincular o débito `amount` da fonte `sourceId` ao crédito `destinationAmount` em `destinationId`. As duas fontes devem pertencer ao mesmo titular, ter moedas diferentes e ser ativos ou posições de carteira. Cada valor é positivo, na moeda da respectiva fonte. O histórico confere as duas pernas em uma só data. Operações liquidadas em dias distintos ficam fora deste exemplo.
+
+Se houver tarifa comprovada na origem, `feeId` identifica uma única linha `spending` da mesma data e conta. Essa linha já integra gastos. Não reutilize a mesma tarifa nem atribua custo zero quando faltar o vínculo.
+
+Em **Evidências por lançamento**, confira a taxa efetiva em BRL por USD sem tarifa. A referência é a PTAX de venda do fechamento final, que pode ser posterior à operação. A diferença inclui eventual mudança de cotação nesse intervalo. Para conferir o efeito da conversão na moeda escolhida, subtraia o valor debitado do valor recebido após trazer os dois à taxa final. A reavaliação do saldo inicial permanece na parcela de câmbio.
+
+| Ensaio de 23 a 30/01/2026 | Resultado esperado |
+| --- | --- |
+| R$ 1.000 em caixa, R$ 200 de dívida e US$ 100 na corretora. PTAX de 5,00 a 5,20. Comprar US$ 100 por R$ 530 e pagar R$ 2 de tarifa | Fechar com R$ 468 em caixa e US$ 200 na corretora. Em reais, +20 de câmbio, −10 de conversão e −2 de gastos. O total passa de 1.300 para 1.308. Em USD, passa de 260 para 251,54 |
+| Mesma abertura, vender US$ 20 por R$ 100 sem tarifa vinculada | Efeito da conversão de −R$ 4 e câmbio de +R$ 20. A variação registrada é +R$ 16 |
+| Retirar a PTAX final | Preservar valores de origem e destino e suspender a decomposição convertida |
+| Informar câmbio de 10 e conversões de 0 no primeiro exemplo | Recusar a conferência apesar do total de R$ 8 correto |
+
+O ensaio usa somente o perfil de teste. A classificação das operações e os vínculos vêm das referências sintéticas. O app não emite ordens nem grava câmbio no histórico pessoal.
 
 ## Extrato (V2-02)
 

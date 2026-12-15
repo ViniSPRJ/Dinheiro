@@ -76,13 +76,23 @@ struct WeeklyHistory: Decodable, Sendable {
             guard flows.count <= 10_000, Set(flows.map(\.id)).count == flows.count else {
                 throw APIError.invalidResponse
             }
+            let byID = Dictionary(uniqueKeysWithValues: flows.map { ($0.id, $0) })
+            var claimedFees = Set<String>()
             var net: [String: Decimal] = [:]
             for flow in flows {
                 guard flow.valid, start[flow.sourceId]?.currency == flow.currency,
                       before.date < flow.date, flow.date <= after.date else { throw APIError.invalidResponse }
                 if let destination = flow.destinationId {
-                    guard start[destination]?.currency == flow.currency else { throw APIError.invalidResponse }
-                    net[destination, default: 0] += flow.amount
+                    guard let target = start[destination], target.currency == (flow.destinationCurrency ?? flow.currency)
+                    else { throw APIError.invalidResponse }
+                    if flow.kind == "exchange" {
+                        guard target.kind != "debt", start[flow.sourceId]?.kind != "debt" else { throw APIError.invalidResponse }
+                        if let feeID = flow.feeId {
+                            guard let fee = byID[feeID], fee.kind == "spending", fee.sourceId == flow.sourceId,
+                                  fee.date == flow.date, claimedFees.insert(feeID).inserted else { throw APIError.invalidResponse }
+                        }
+                    }
+                    net[destination, default: 0] += flow.destinationAmount ?? flow.amount
                     net[flow.sourceId, default: 0] -= flow.amount
                 } else {
                     net[flow.sourceId, default: 0] += flow.kind == "spending" ? -flow.amount : flow.amount

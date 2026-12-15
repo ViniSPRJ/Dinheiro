@@ -165,7 +165,9 @@ export function reviewReconciledWealth(input: unknown, openingProof: unknown, cl
 
 const flows = z.array(z.object({
   id: key, sourceId: key, destinationId: key.optional(), owner: key, date: day, currency, version: key,
-  kind: z.enum(['inflow', 'earnings', 'spending', 'transfer']),
+  kind: z.enum(['inflow', 'earnings', 'spending', 'transfer', 'exchange']),
+  destinationAmount: z.string().regex(/^(0|[1-9]\d{0,12})\.\d{2}$/).optional(),
+  feeId: key.optional(),
   amount: z.string().regex(/^-?(0|[1-9]\d{0,12})\.\d{2}$/),
 }).strict()).max(10000).optional();
 
@@ -178,22 +180,42 @@ function checkedFlows(owner: string, before: Snapshot, after: Snapshot, rows: Fl
   if (refs.size !== proofs.length) throw new Error('Repeated reference');
   const sources = new Map(before.sources.map(row => [row.id, row]));
   const net = new Map<string, Prisma.Decimal>();
-  const result = rows.map(({ id, sourceId, destinationId, date, currency, kind, amount, version, owner: user }) => {
+  const byId = new Map(rows.map(row => [row.id, row]));
+  const claimedFees = new Set<string>();
+  const result = rows.map(({ id, sourceId, destinationId, destinationAmount, feeId,
+    date, currency, kind, amount, version, owner: user }) => {
     const ref = refs.get(id);
     const value = new Decimal(amount);
     if (!ref || ref.version === version || ref.owner !== owner || user !== owner ||
-        ref.destinationId !== destinationId || (kind === 'transfer') !== (destinationId !== undefined) ||
-        (destinationId && (destinationId === sourceId || sources.get(destinationId)?.currency !== currency)) ||
+        ref.destinationId !== destinationId || ref.destinationAmount !== destinationAmount || ref.feeId !== feeId ||
+        (kind === 'transfer' || kind === 'exchange') !== (destinationId !== undefined) ||
+        (kind === 'exchange') !== (destinationAmount !== undefined) ||
         ref.sourceId !== sourceId || ref.date !== date || ref.currency !== currency ||
         ref.kind !== kind || ref.amount !== amount || sources.get(sourceId)?.currency !== currency ||
         date <= before.date || date > after.date || value.isZero() || (kind !== 'earnings' && value.isNegative())) {
       throw new Error('Unverified movement');
     }
     refs.delete(id);
-    if (destinationId) net.set(destinationId, (net.get(destinationId) ?? new Decimal(0)).plus(value));
-    const delta = kind === 'spending' || kind === 'transfer' ? value.negated() : value;
+    if (destinationId) {
+      const target = sources.get(destinationId);
+      const received = destinationAmount ? new Decimal(destinationAmount) : value;
+      if (!target || destinationId === sourceId || !received.isPositive() || received.isZero() ||
+          (kind === 'exchange') !== (target.currency !== currency) ||
+          (kind === 'exchange' && (target.kind === 'debt' || sources.get(sourceId)?.kind === 'debt'))) {
+        throw new Error('Invalid destination');
+      }
+      net.set(destinationId, (net.get(destinationId) ?? new Decimal(0)).plus(received));
+    }
+    // The fee already debits the account through its own independently checked spending row.
+    if (feeId) {
+      const fee = byId.get(feeId);
+      if (kind !== 'exchange' || !fee || fee.kind !== 'spending' || fee.sourceId !== sourceId ||
+          fee.date !== date || claimedFees.has(feeId)) throw new Error('Invalid exchange fee');
+      claimedFees.add(feeId);
+    }
+    const delta = kind === 'spending' || destinationId ? value.negated() : value;
     net.set(sourceId, (net.get(sourceId) ?? new Decimal(0)).plus(delta));
-    return { id, sourceId, destinationId, date, currency, kind, amount, version, referenceVersion: ref.version };
+    return { id, sourceId, destinationId, destinationAmount, feeId, date, currency, kind, amount, version, referenceVersion: ref.version };
   });
   for (const row of after.sources) {
     const delta = new Decimal(row.amount).minus(sources.get(row.id)!.amount);

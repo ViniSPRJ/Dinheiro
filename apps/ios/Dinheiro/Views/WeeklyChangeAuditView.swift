@@ -19,6 +19,10 @@ struct WeeklyChangeAuditView: View {
                     Text("Informe aportes e gastos sem sinal. O cálculo subtrai os gastos. Use o ajuste da decomposição detalhada.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
+                if history.hasExchange {
+                    Text("Separe o efeito das conversões à PTAX final do câmbio sobre o saldo inicial. Informe perdas com sinal negativo e mantenha as tarifas nos gastos.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
                 Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 8) {
                     GridRow {
                         TextField("De", text: $reference.start)
@@ -31,7 +35,13 @@ struct WeeklyChangeAuditView: View {
                         }
                         GridRow {
                             TextField("Gastos", text: $reference.spending)
-                            TextField("Câmbio", text: $reference.fx)
+                            TextField("Câmbio sobre o saldo inicial", text: $reference.fx)
+                        }
+                        if history.hasExchange {
+                            GridRow {
+                                TextField("Efeito das conversões", text: $reference.exchange)
+                                    .gridCellColumns(2)
+                            }
                         }
                     } else {
                         GridRow {
