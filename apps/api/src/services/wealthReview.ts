@@ -163,11 +163,52 @@ export function reviewReconciledWealth(input: unknown, openingProof: unknown, cl
   return { evidence, ...review };
 }
 
+const flows = z.array(z.object({
+  id: key, sourceId: key, destinationId: key.optional(), owner: key, date: day, currency, version: key,
+  kind: z.enum(['inflow', 'earnings', 'spending', 'transfer']),
+  amount: z.string().regex(/^-?(0|[1-9]\d{0,12})\.\d{2}$/),
+}).strict()).max(10000).optional();
+
+type Flows = z.infer<typeof flows>;
+
+function checkedFlows(owner: string, before: Snapshot, after: Snapshot, rows: Flows, proofs: Flows) {
+  if (!rows && !proofs) return null;
+  if (!rows || !proofs || rows.length !== proofs.length) throw new Error('Incomplete flow references');
+  const refs = new Map(proofs.map(row => [row.id, row]));
+  if (refs.size !== proofs.length) throw new Error('Repeated reference');
+  const sources = new Map(before.sources.map(row => [row.id, row]));
+  const net = new Map<string, Prisma.Decimal>();
+  const result = rows.map(({ id, sourceId, destinationId, date, currency, kind, amount, version, owner: user }) => {
+    const ref = refs.get(id);
+    const value = new Decimal(amount);
+    if (!ref || ref.version === version || ref.owner !== owner || user !== owner ||
+        ref.destinationId !== destinationId || (kind === 'transfer') !== (destinationId !== undefined) ||
+        (destinationId && (destinationId === sourceId || sources.get(destinationId)?.currency !== currency)) ||
+        ref.sourceId !== sourceId || ref.date !== date || ref.currency !== currency ||
+        ref.kind !== kind || ref.amount !== amount || sources.get(sourceId)?.currency !== currency ||
+        date <= before.date || date > after.date || value.isZero() || (kind !== 'earnings' && value.isNegative())) {
+      throw new Error('Unverified movement');
+    }
+    refs.delete(id);
+    if (destinationId) net.set(destinationId, (net.get(destinationId) ?? new Decimal(0)).plus(value));
+    const delta = kind === 'spending' || kind === 'transfer' ? value.negated() : value;
+    net.set(sourceId, (net.get(sourceId) ?? new Decimal(0)).plus(delta));
+    return { id, sourceId, destinationId, date, currency, kind, amount, version, referenceVersion: ref.version };
+  });
+  for (const row of after.sources) {
+    const delta = new Decimal(row.amount).minus(sources.get(row.id)!.amount);
+    if (!delta.times(row.kind === 'debt' ? -1 : 1).equals(net.get(row.id) ?? 0)) {
+      throw new Error('Unexplained source balance');
+    }
+  }
+  return result;
+}
+
 // Test profile only. Bind both sets to the authenticated owner, never to a
 // request parameter. Verify the quote even when all sources use one currency.
 export function weeklyHistory(owner: string, history: unknown, references: unknown) {
-  const pair = z.object({ before: snapshot, after: snapshot }).strict().parse(history);
-  const proofs = z.object({ before: z.unknown(), after: z.unknown() }).strict().parse(references);
+  const pair = z.object({ before: snapshot, after: snapshot, flows }).strict().parse(history);
+  const proofs = z.object({ before: z.unknown(), after: z.unknown(), flows }).strict().parse(references);
   if (pair.before.date >= pair.after.date || !sameUniverse(pair.before, pair.after)) {
     throw new Error('Incompatible closings');
   }
@@ -189,5 +230,6 @@ export function weeklyHistory(owner: string, history: unknown, references: unkno
         ({ id, kind, currency, amount, asOf, validThrough, version })),
     };
   }
-  return { before: checked(pair.before, proofs.before), after: checked(pair.after, proofs.after) };
+  return { before: checked(pair.before, proofs.before), after: checked(pair.after, proofs.after),
+    flows: checkedFlows(owner, pair.before, pair.after, pair.flows, proofs.flows) };
 }

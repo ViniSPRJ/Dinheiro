@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Histórico entre dois fechamentos: saldos, PTAX por data, decomposição e fontes.
 /// O conteúdo é colocado dentro de um ScrollView pelo chamador.
-/// Usa dados fictícios de teste e não afirma rendimento.
+/// Usa dados fictícios de teste e separa parcelas apenas quando há evidência.
 struct WeeklyHistoryResult: View {
     let history: WeeklyHistory
     @State private var currency = "BRL"
@@ -29,7 +29,11 @@ struct WeeklyHistoryResult: View {
                 closeCard("Depois", close: history.after)
             }
 
-            decomposition(change)
+            if history.flows != nil {
+                WeeklyFlowsView(history: history, currency: currency)
+            } else {
+                decomposition(change)
+            }
             if change != nil {
                 WeeklyChangeAuditView(history: history, currency: currency).id(currency)
             }
@@ -66,7 +70,7 @@ struct WeeklyHistoryResult: View {
     @ViewBuilder
     private func decomposition(_ change: ClosingChange?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Decomposição em \(currency)")
+            Text("Conferência do saldo em \(currency)")
                 .font(.headline)
             if let change {
                 LabeledContent("Antes", value: Money(change.before).formatted(currency))
@@ -87,7 +91,7 @@ struct WeeklyHistoryResult: View {
     }
 
     private func sourcesSection(_ title: String, close: WeeklyHistory.Close) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        LazyVStack(alignment: .leading, spacing: 8) {
             Text(title)
                 .font(.headline)
             if close.sources.isEmpty {

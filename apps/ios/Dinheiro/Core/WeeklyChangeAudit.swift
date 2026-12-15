@@ -7,6 +7,9 @@ struct WeeklyChangeAudit {
         var end = ""
         var currency = ""
         var balance = ""
+        var inflow = ""
+        var earnings = ""
+        var spending = ""
         var fx = ""
         var adjustment = ""
         var change = ""
@@ -27,8 +30,8 @@ struct WeeklyChangeAudit {
             case .confirmation: "Confirme a origem independente dos dados fictícios."
             case .scope: "Confira as duas datas e a moeda da referência."
             case .unavailable: "Comparação indisponível. Confira as fontes e as cotações dos dois fechamentos."
-            case .format: "Preencha os quatro valores com vírgula e duas casas decimais, sem separador de milhar."
-            case .inconsistent: "A soma do movimento de saldo, câmbio e ajuste precisa ser igual à variação da referência."
+            case .format: "Preencha todos os valores com vírgula e duas casas decimais, sem separador de milhar."
+            case .inconsistent: "A soma das parcelas, descontados os gastos, precisa ser igual à variação da referência."
             }
         }
     }
@@ -40,16 +43,38 @@ struct WeeklyChangeAudit {
         guard confirmed else { throw Problem.confirmation }
         guard reference.start == history.before.date, reference.end == history.after.date,
               reference.currency == currency else { throw Problem.scope }
-        guard let actual = history.change(currency: currency) else { throw Problem.unavailable }
-        guard let balance = Self.amount(reference.balance), let fx = Self.amount(reference.fx),
-              let adjustment = Self.amount(reference.adjustment), let change = Self.amount(reference.change)
-        else { throw Problem.format }
-        guard balance + fx + adjustment == change else { throw Problem.inconsistent }
+        let actual: ClosingChange
+        let actualAdjustment: Decimal
+        let movement: Decimal
+        let components: [Row]
+        if history.flows != nil {
+            guard let detail = history.breakdown(currency: currency) else { throw Problem.unavailable }
+            guard let inflow = Self.amount(reference.inflow), inflow >= 0,
+                  let earnings = Self.amount(reference.earnings),
+                  let spending = Self.amount(reference.spending), spending >= 0 else { throw Problem.format }
+            actual = detail.change
+            actualAdjustment = detail.adjustment
+            movement = inflow + earnings - spending
+            components = [
+                Row(id: "Aportes", actual: detail.inflow, reference: inflow),
+                Row(id: "Rendimento", actual: detail.earnings, reference: earnings),
+                Row(id: "Gastos", actual: detail.spending, reference: spending)
+            ]
+        } else {
+            guard let aggregate = history.change(currency: currency) else { throw Problem.unavailable }
+            guard let balance = Self.amount(reference.balance) else { throw Problem.format }
+            actual = aggregate
+            actualAdjustment = aggregate.adjustment
+            movement = balance
+            components = [Row(id: "Movimento de saldo", actual: aggregate.balance, reference: balance)]
+        }
+        guard let fx = Self.amount(reference.fx), let adjustment = Self.amount(reference.adjustment),
+              let change = Self.amount(reference.change) else { throw Problem.format }
+        guard movement + fx + adjustment == change else { throw Problem.inconsistent }
 
-        rows = [
-            Row(id: "Movimento de saldo", actual: actual.balance, reference: balance),
+        rows = components + [
             Row(id: "Câmbio", actual: actual.fx, reference: fx),
-            Row(id: "Ajuste de centavos", actual: actual.adjustment, reference: adjustment),
+            Row(id: "Ajuste de centavos", actual: actualAdjustment, reference: adjustment),
             Row(id: "Variação total", actual: actual.change, reference: change)
         ]
     }

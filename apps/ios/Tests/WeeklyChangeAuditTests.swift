@@ -7,7 +7,7 @@ import Testing
 #endif
 
 private func auditHistory(start: String? = "5.00", end: String? = "5.20",
-                          cents: Bool = false) throws -> WeeklyHistory {
+                          cents: Bool = false, flows: String = "null") throws -> WeeklyHistory {
     func close(_ date: String, _ brl: String, _ rate: String?) -> String {
         let usd = cents ? "0.01" : "100"
         let quote = rate.map { #""rate":"\#($0)","rateDate":"\#(date)","rateVersion":"q","# } ?? ""
@@ -21,7 +21,7 @@ private func auditHistory(start: String? = "5.00", end: String? = "5.20",
     }
     let before = close("2026-06-30", cents ? "0" : "800", start)
     let after = close("2026-07-31", cents ? "0" : "900", end)
-    let json = #"{"before":\#(before),"after":\#(after)}"#
+    let json = #"{"before":\#(before),"after":\#(after),"flows":\#(flows)}"#
     return try JSONDecoder().decode(WeeklyHistory.self, from: Data(json.utf8))
 }
 
@@ -90,5 +90,54 @@ private let brlAudit = WeeklyChangeAudit.Reference(start: "2026-06-30", end: "20
         #expect(throws: WeeklyChangeAudit.Problem.format) {
             try WeeklyChangeAudit(history: history, currency: "BRL", reference: input, confirmed: true)
         }
+    }
+}
+
+private func auditFlows(inflow: String = "150.00", spending: String = "50.00") -> String {
+    """
+    [
+      {"id":"deposit","sourceId":"a","date":"2026-07-01","currency":"BRL","kind":"inflow","amount":"\(inflow)","version":"d","referenceVersion":"r1"},
+      {"id":"expense","sourceId":"a","date":"2026-07-31","currency":"BRL","kind":"spending","amount":"\(spending)","version":"e","referenceVersion":"r2"}
+    ]
+    """
+}
+
+@Test func weeklyAuditRejectsOffsettingFlowDifferences() throws {
+    let history = try auditHistory(flows: auditFlows())
+    var input = brlAudit
+    input.inflow = "150,00"
+    input.earnings = "0,00"
+    input.spending = "50,00"
+    let exact = try WeeklyChangeAudit(history: history, currency: "BRL", reference: input, confirmed: true)
+    #expect(exact.matches)
+    #expect(exact.rows.count == 6)
+    input.inflow = "160,00"
+    input.spending = "60,00"
+    let mismatch = try WeeklyChangeAudit(history: history, currency: "BRL", reference: input, confirmed: true)
+    #expect(!mismatch.matches)
+    #expect(mismatch.rows.map(\.delta) == [-10, 0, -10, 0, 0, 0])
+    input.spending = "-60,00"
+    #expect(throws: WeeklyChangeAudit.Problem.format) {
+        try WeeklyChangeAudit(history: history, currency: "BRL", reference: input, confirmed: true)
+    }
+}
+
+@Test func weeklyAuditUsesDetailedUSDRounding() throws {
+    let history = try auditHistory(flows: auditFlows(inflow: "150.10", spending: "50.10"))
+    let input = WeeklyChangeAudit.Reference(start: brlAudit.start, end: brlAudit.end, currency: "USD",
+        inflow: "28,87", earnings: "0,00", spending: "9,63", fx: "-6,15", adjustment: "-0,01", change: "13,08")
+    let report = try WeeklyChangeAudit(history: history, currency: "USD", reference: input, confirmed: true)
+    #expect(report.matches)
+    #expect(history.change(currency: "USD")?.adjustment == 0)
+}
+
+@Test func weeklyAuditNeverFallsBackToAggregateWhenDetailsFail() throws {
+    let invalid = try auditHistory(flows: auditFlows(spending: "49.99"))
+    #expect(throws: WeeklyChangeAudit.Problem.unavailable) {
+        try WeeklyChangeAudit(history: invalid, currency: "BRL", reference: brlAudit, confirmed: true)
+    }
+    let history = try auditHistory(flows: auditFlows())
+    #expect(throws: WeeklyChangeAudit.Problem.format) {
+        try WeeklyChangeAudit(history: history, currency: "BRL", reference: brlAudit, confirmed: true)
     }
 }

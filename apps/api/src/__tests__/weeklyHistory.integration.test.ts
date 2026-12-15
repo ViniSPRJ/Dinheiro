@@ -92,6 +92,82 @@ it.skipIf(process.env.DINHEIRO_FX_DISPOSABLE_DB !== 'true')(
         for (const source of close.sources) expect(source).not.toHaveProperty('owner');
       }
       expect(success.text).not.toContain(owner);
+      expect(success.body.data.flows).toBeNull();
+
+      const cash = { sourceId: 'cash', owner, currency: 'BRL' };
+      const deposit = { ...cash, id: 'deposit', date: '2026-01-24', kind: 'inflow', amount: '150.00', version: 'd1' };
+      const expense = { ...cash, id: 'expense', date: '2026-01-30', kind: 'spending', amount: '50.00', version: 'e1' };
+      const flows = [deposit, expense];
+      const references = [
+        { ...cash, id: 'deposit', date: '2026-01-24', kind: 'inflow', amount: '150.00', version: 'r1' },
+        { ...cash, id: 'expense', date: '2026-01-30', kind: 'spending', amount: '50.00', version: 'r2' },
+      ];
+      const withFlows = async (rows?: typeof flows, evidence?: typeof flows) => {
+        configure({ ...history, flows: rows }, { ...proofs, flows: evidence });
+        return get(owner);
+      };
+      const explained = await withFlows(flows, references);
+      expect(explained.status).toBe(200);
+      expect(explained.body.data.flows).toEqual([
+        { id: 'deposit', sourceId: 'cash', date: '2026-01-24', currency: 'BRL', kind: 'inflow',
+          amount: '150.00', version: 'd1', referenceVersion: 'r1' },
+        { id: 'expense', sourceId: 'cash', date: '2026-01-30', currency: 'BRL', kind: 'spending',
+          amount: '50.00', version: 'e1', referenceVersion: 'r2' },
+      ]);
+      expect(explained.text).not.toContain(owner);
+      const loss = { ...cash, id: 'loss', date: '2026-01-27', kind: 'earnings', amount: '-50.00', version: 'l1' };
+      expect((await withFlows([deposit, loss], [references[0], { ...loss, version: 'r3' }])).status).toBe(200);
+
+      expect((await withFlows(flows)).status).toBe(409);
+      expect((await withFlows(undefined, references)).status).toBe(409);
+      expect((await withFlows(flows, references.slice(0, 1))).status).toBe(409);
+      // A net change of 100 in both inputs cannot conceal different components.
+      expect((await withFlows(flows, [{ ...references[0], amount: '160.00' },
+        { ...references[1], amount: '60.00' }])).status).toBe(409);
+      for (const mismatch of [
+        { version: expense.version }, { id: 'different' }, { owner: other },
+        { date: '2026-01-29' }, { kind: 'earnings', amount: '-50.00' },
+      ]) {
+        const rejected = await withFlows(flows, [references[0], { ...references[1], ...mismatch }]);
+        expect(rejected.status, JSON.stringify(mismatch)).toBe(409);
+      }
+      // Matching copies do not make an invalid movement valid.
+      for (const invalid of [
+        { id: deposit.id }, { owner: other }, { sourceId: 'unknown' }, { currency: 'USD' },
+        { date: '2026-01-23' }, { date: '2026-01-31' }, { amount: '49.99' },
+        { amount: '-50.00' }, { amount: '50.001' }, { kind: 'transfer' },
+      ]) {
+        const rejected = await withFlows([deposit, { ...expense, ...invalid }],
+          [references[0], { ...references[1], ...invalid }]);
+        expect(rejected.status, JSON.stringify(invalid)).toBe(409);
+      }
+
+      // Paying principal reduces cash and the liability by the same amount.
+      const payment = fixture(owner);
+      for (const pair of [payment.history, payment.proofs]) {
+        pair.after.sources.find(row => row.id === 'cash')!.amount = '950.00';
+        pair.after.sources.find(row => row.id === 'loan')!.amount = '150.00';
+      }
+      const transfer = { ...cash, id: 'principal', date: '2026-01-27', kind: 'transfer', amount: '50.00' };
+      const withTransfer = async (destinationId?: string, checkedDestination = destinationId) => {
+        configure(
+          { ...payment.history, flows: [{ ...transfer, destinationId, version: 't1' }] },
+          { ...payment.proofs, flows: [{ ...transfer, destinationId: checkedDestination, version: 'rt1' }] },
+        );
+        return get(owner);
+      };
+      const neutral = await withTransfer('loan');
+      expect(neutral.status).toBe(200);
+      expect(neutral.body.data).toMatchObject({
+        before: { brl: '800.00', usd: '100.00' }, after: { brl: '800.00', usd: '100.00' },
+        flows: [{ id: 'principal', sourceId: 'cash', destinationId: 'loan', amount: '50.00',
+          currency: 'BRL', kind: 'transfer', date: '2026-01-27', version: 't1', referenceVersion: 'rt1' }],
+      });
+      expect(neutral.text).not.toContain(owner);
+      for (const destination of [undefined, 'cash', 'broker', 'unknown']) {
+        expect((await withTransfer(destination)).status, String(destination)).toBe(409);
+      }
+      expect((await withTransfer('loan', 'cash')).status).toBe(409);
 
       configure({ ...history, after: { ...history.after, ptax: null } },
         { ...proofs, after: { ...proofs.after, ptax: null } });
