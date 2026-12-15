@@ -121,6 +121,7 @@ private func falhaEsperado(_ operacao: () throws -> ClosingReference) {
     // -200 - (-190) = -10.
     #expect(divida?.delta == Decimal(string: "-10.00"))
     let total = report.totals.first(where: { $0.currency == "BRL" })
+    #expect(total?.withinThreshold == true)
     #expect(total?.actual == Decimal(string: "800.00"))
     #expect(total?.reference == Decimal(string: "800.00"))
     #expect(total?.delta == Decimal(0))
@@ -312,6 +313,47 @@ private func falhaEsperado(_ operacao: () throws -> ClosingReference) {
     #expect(report.totals.count == 2)
     #expect(report.totals.first { $0.currency == "BRL" }?.delta == Decimal(string: "-0.01"))
     #expect(report.totals.first { $0.currency == "USD" }?.delta == Decimal(string: "0.01"))
+    #expect(report.totals.first { $0.currency == "BRL" }?.withinThreshold == false)
+    #expect(report.totals.first { $0.currency == "USD" }?.withinThreshold == true)
+}
+
+@Test func referenciaLimiteEstritoParaSaldoPositivoENegativo() {
+    for referencia in [Decimal(100), Decimal(-100)] {
+        for sentido in [Decimal(1), Decimal(-1)] {
+            for centavos in [49, 50, 51] {
+                let saldo = referencia + sentido * Decimal(centavos) / 100
+                let total = ClosingReference.Total(currency: "BRL", actual: saldo, reference: referencia)
+                #expect(total.withinThreshold == (centavos < 50))
+            }
+        }
+    }
+}
+
+@Test func referenciaZeroExigeIgualdadeAoCentavo() {
+    for centavos in [-1, 0, 1] {
+        let total = ClosingReference.Total(currency: "USD", actual: Decimal(centavos) / 100, reference: 0)
+        #expect(total.withinThreshold == (centavos == 0))
+    }
+}
+
+@Test func referenciaSeisSemanasSinteticasMantemBloqueioAbaixoDoLimite() throws {
+    // Planilha independente com saldo constante de R$ 200. Uma divergência de R$ 1 é exatamente 0,5%.
+    let semanas = [
+        ("2026-06-05", "200.00", true, true),
+        ("2026-06-12", "200.01", true, false),
+        ("2026-06-19", "199.01", true, false),
+        ("2026-06-26", "201.00", false, false),
+        ("2026-07-03", "198.99", false, false),
+        ("2026-07-10", "200.00", true, true)
+    ]
+    for (data, saldo, dentroDoLimite, exato) in semanas {
+        let fonte = ledger([conta(id: "r", name: "Reais", fechamento: saldo)], asOf: data)
+        let texto = planilhaTexto([linha("Reais", saldo: "200,00", data: data)])
+        let report = try ClosingReference.compare(text: texto, original: fonte, fresh: fonte)
+        let total = try #require(report.totals.first)
+        #expect(total.withinThreshold == dentroDoLimite, "Semana de \(data)")
+        #expect(report.matches == exato, "Semana de \(data)")
+    }
 }
 
 @Test func referenciaRecusaRepeticaoOmissaoEExcesso() {

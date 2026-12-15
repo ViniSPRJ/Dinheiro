@@ -10,6 +10,12 @@ struct ClosingReference: Sendable {
         let currency: String
         let actual, reference: Decimal
         var delta: Decimal { actual - reference }
+
+        // Teste estrito de 0,5% sem arredondar o quociente. A conciliação
+        // continua exigindo igualdade em cada conta, inclusive com total zero.
+        var withinThreshold: Bool {
+            reference == 0 ? delta == 0 : abs(delta) * 200 < abs(reference)
+        }
     }
     let rows: [Row]
     let totals: [Total]
