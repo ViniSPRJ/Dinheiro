@@ -194,6 +194,8 @@ As referências de produto foram a [plataforma Decade](https://decade.com/platfo
 
 **Conferir cada fonte e cada parcela da variação separadamente**, além do total por moeda. Exigir igualdade ao centavo após ajustes documentados de arredondamento. Injetar R$ 10 a mais no caixa e R$ 10 a mais na dívida. O teste precisa detectar as duas divergências e reprovar o fechamento mesmo com líquido correto.
 
+Na conferência sintética da planilha de contas no Mac, a diferença de cada total é comparada ao limite de 0,5% sobre o módulo da referência, sem arredondamento intermediário. Qualquer diferença por conta mantém o bloqueio. Esse indicador cobre somente os saldos das contas. A [proposta de persistência](registros/persistencia-piloto.md) aguarda aprovação.
+
 **Durante seis semanas consecutivas**, comparar cada fechamento com uma planilha independente produzida a partir dos documentos originais, com o mesmo universo, datas e taxas. Não derivar a planilha da exportação do app. Registrar localmente, com consentimento, sem telemetria externa.
 
 | Medida | Critério proposto |

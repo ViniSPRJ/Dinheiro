@@ -43,6 +43,10 @@ struct ClosingReferenceResult: View {
                         reference: total.reference,
                         delta: total.delta
                     )
+                    Text(thresholdLabel(total))
+                        .font(.callout)
+                        .foregroundStyle(total.withinThreshold ? Color.secondary : Color.orange)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -65,6 +69,18 @@ struct ClosingReferenceResult: View {
             }
             .accessibilityElement(children: .combine)
         }
+    }
+
+    private func thresholdLabel(_ total: ClosingReference.Total) -> String {
+        if total.reference == 0 {
+            return total.withinThreshold
+                ? "\(total.currency) · Referência zero. O total confere ao centavo."
+                : "\(total.currency) · Referência zero. O total precisa conferir ao centavo."
+        }
+        if total.delta == 0 { return "\(total.currency) · Diferença total de 0%." }
+        return total.withinThreshold
+            ? "\(total.currency) · Diferença abaixo de 0,5%. Ainda é preciso conciliá-la."
+            : "\(total.currency) · Diferença de 0,5% ou mais em relação à planilha."
     }
 
     private var blockedMessage: String {
