@@ -133,11 +133,16 @@ struct WeeklyFlowsView: View {
     }
 
     private func closeComparisonText(_ flow: WeeklyFlow) -> String {
-        let reference = "PTAX de fechamento em \(Self.displayDate(history.after.date))"
-        guard let closeRate = history.after.rate else {
-            return "\(reference) não conferida. Comparação indisponível."
+        let after = history.after
+        guard let closeRate = after.rate else {
+            return "PTAX esperada em \(Self.displayDate(after.expectedRateDate)) sem confirmação. Comparação indisponível."
         }
-        let base = "\(reference) · \(Self.rate(closeRate)) BRL/USD."
+        var head = after.rateDate.map { "PTAX publicada em \(Self.displayDate($0))" }
+            ?? "PTAX sem data de publicação informada"
+        if let published = after.rateDate, published < after.date {
+            head += " (anterior ao fechamento de \(Self.displayDate(after.date)))"
+        }
+        let base = "\(head) · \(Self.rate(closeRate)) BRL/USD. Referência do fechamento."
         guard let effective = flow.effectiveRate else { return base }
         let difference = effective - closeRate
         return base + " Diferença da taxa efetiva · " + (difference > 0 ? "+" : "") + Self.rate(difference) + " BRL/USD."

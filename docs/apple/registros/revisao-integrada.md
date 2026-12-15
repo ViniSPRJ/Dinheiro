@@ -53,4 +53,4 @@ O orçamento é hipotético. A sobra de um mês não cobre automaticamente o seg
 
 ## Limites do ensaio
 
-Ainda faltam o calendário de publicações verificado, o histórico permanente, a capacidade com fluxo real conciliado e a continuidade dos alertas entre sessões. A homologação B12, a aprovação de persistência e o piloto de seis semanas seguem sujeitos aos critérios do [PRD](../PRD-2.0.md).
+O [calendário de publicações](fechamentos.md) cobre fechamentos de 2026. Ainda faltam o histórico permanente, a capacidade com fluxo real conciliado e a continuidade dos alertas entre sessões. A homologação B12, a aprovação de persistência e o piloto de seis semanas seguem sujeitos aos critérios do [PRD](../PRD-2.0.md).

@@ -59,6 +59,9 @@ struct WeeklyHistoryResult: View {
             LabeledContent("BRL", value: Money(close.brl).formatted("BRL"))
             LabeledContent("USD", value: Money(close.usd).formatted("USD"))
             Text(rateText(close.rate)).font(.callout)
+            ForEach(Array(rateNotes(close).enumerated()), id: \.offset) { _, note in
+                Text(note).font(.caption).foregroundStyle(.secondary)
+            }
             if let version = close.rateVersion {
                 Text("PTAX de venda · " + version).font(.caption).foregroundStyle(.secondary)
             }
@@ -129,6 +132,20 @@ struct WeeklyHistoryResult: View {
     private func rateText(_ rate: Decimal?) -> String {
         guard let rate else { return "PTAX não conferida" }
         return "PTAX conferida " + rate.formatted(.number.precision(.fractionLength(4...8)).locale(Self.locale))
+    }
+
+    private func rateNotes(_ close: WeeklyHistory.Close) -> [String] {
+        var notes: [String] = []
+        if let published = close.rateDate {
+            notes.append("Publicada em \(Self.displayDate(published))")
+        } else {
+            notes.append("Publicação de \(Self.displayDate(close.expectedRateDate)) ausente ou sem confirmação.")
+        }
+        if close.expectedRateDate < close.date {
+            notes.append("Dia sem publicação prevista. Vale a última publicação anterior.")
+        }
+        if let calendar = close.rateCalendar { notes.append("Calendário · \(calendar)") }
+        return notes
     }
 
     private static let locale = Locale(identifier: "pt_BR")
