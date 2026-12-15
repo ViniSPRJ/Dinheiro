@@ -15,6 +15,7 @@ struct WealthLedgerPanel: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var balances: [String: String] = [:]
+    @State private var showingReference = false
     @State private var showingProof = false
     @State private var phase = Phase.loading
     @State private var purchases: [WealthPurchase] = []
@@ -81,6 +82,13 @@ struct WealthLedgerPanel: View {
                 LazyVStack(alignment: .leading, spacing: 20) {
                     notices(ledger)
                     if ledger.coverageReady == true {
+                        Button("Conferir planilha independente…") { showingReference = true }
+                            .sheet(isPresented: $showingReference) {
+                                ClosingReferencePanel(ledger: ledger) {
+                                    try await repository.wealthLedger(version: ledger.version,
+                                                                      pairs: pairs, purchases: purchases)
+                                }
+                            }
                         Button("Conferir patrimônio líquido…") { showingProof = true }
                             .buttonStyle(.borderedProminent)
                             .sheet(isPresented: $showingProof) {

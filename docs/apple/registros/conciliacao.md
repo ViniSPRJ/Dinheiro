@@ -10,6 +10,20 @@ Em **Visão geral → Conciliação** ou **Contas → Conciliação**, o app apr
 4. Para investimentos, vincule uma saída ao custo de aquisição de mesma conta, moeda, data e valor. A aplicação reduz o caixa e fica fora do consumo. A posição não é adicionada aos saldos de contas. Confirmar que o saldo da corretora não inclui a posição e obter preços válidos são requisitos para consolidar o patrimônio.
 5. Limpar vínculos ou fechar a tela descarta a simulação. Um histórico alterado requer nova conferência. O servidor não altera saldos nem lançamentos nesse fluxo.
 
+## Conferir uma planilha independente no Mac
+
+Em **Conciliação → Conferir planilha independente**, use um perfil de teste e referências fictícias apuradas fora do app. Cole quatro colunas com o cabeçalho abaixo. Separe por tabulações ou ponto e vírgula, sem aspas nem separador de milhar. O limite é 256 KiB. Inclua uma linha por conta ativa, com nome exato e único, moeda de origem e data do razão. Use sinal negativo para dívidas.
+
+```text
+data;conta;moeda;saldo
+2026-06-30;Caixa;BRL;990,00
+2026-06-30;Dívida;BRL;-190,00
+```
+
+Para um razão com R$ 1.000 no caixa e −R$ 200 na dívida, os dois totais são R$ 800. **Conferir saldos** deve bloquear a conferência e apontar +R$ 10 e −R$ 10. Nesta tabela a diferença é sistema menos planilha. Corrija a referência apenas se a fonte independente justificar a mudança.
+
+Cada tentativa reconsulta o razão com os vínculos atuais. Mudanças de versão, cobertura ou data impedem a comparação. Cancelar a consulta mantém o texto para revisão. Fechar descarta a prévia. A planilha não segue para a API e não preenche os campos do fechamento. A igualdade por conta não comprova o valor das posições, a cobertura dos passivos ou a origem independente das entradas.
+
 ## Fechamento corrente no Mac
 
 Quando as diferenças e pendências estiverem resolvidas, abra **Conferir patrimônio líquido**. Digite o saldo assinado de cada extrato na data indicada, com vírgula e dois decimais. Uma conta inativa ou arquivada com saldo bloqueia o fechamento. A igualdade do total não compensa erros em contas individuais.
