@@ -13,6 +13,8 @@ private struct WeeklyRowStyle: LabeledContentStyle {
 
 struct WeeklyPanel: View {
     let loadReserves: @Sendable () async throws -> GoalReserveSnapshot
+    let loadHistory: @Sendable () async throws -> WeeklyHistory
+    @State private var reviewingHistory = false
     @State private var reviewingReserve = false
     @Environment(\.dismiss) private var dismiss
     @State private var demo = WeeklyExample()
@@ -41,9 +43,10 @@ struct WeeklyPanel: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     HStack {
-                        Text("A consulta autenticada usa a data e a moeda da meta e mantém o exemplo separado.")
+                        Text("Consultas autenticadas de teste, separadas do exemplo.")
                             .font(.callout).foregroundStyle(.secondary)
                         Spacer()
+                        Button("Consultar fechamentos") { reviewingHistory = true }
                         Button("Consultar meta de teste") { reviewingReserve = true }
                     }
                     wealth
@@ -68,6 +71,7 @@ struct WeeklyPanel: View {
         .padding(22)
         .frame(minWidth: 740, minHeight: 670)
         .tint(.indigo)
+        .sheet(isPresented: $reviewingHistory) { WeeklyHistoryPanel(load: loadHistory) }
         .sheet(isPresented: $reviewingReserve) { GoalReservePanel(load: loadReserves) }
         .sheet(isPresented: $alerts) { GoalAlertPanel() }
         .sheet(isPresented: $simulating) { GoalSimulationPanel() }

@@ -6,6 +6,8 @@ struct StatementCSVPreview: View {
     var repository: FinanceRepository? = nil
     var onImported: @MainActor () -> Void = {}
     @State private var importing = false
+    @State private var correction: BankCorrection?
+    @State private var beforeCorrections: [Int: String] = [:]
 
     /// Exemplo sintético de docs/apple/registros/importacao.md (cabeçalho + 5 linhas).
     static let sample = """
@@ -77,6 +79,7 @@ struct StatementCSVPreview: View {
                 } else if let bank, let currency = bank.currency {
                     HStack {
                         Button("Usar como referência · \(currency)") {
+                            beforeCorrections = [:]
                             reference = text
                             text = ""
                             mappingSource = nil
@@ -95,6 +98,15 @@ struct StatementCSVPreview: View {
         .task {
             if let repository, (try? await repository.pendingImport()) != nil { importing = true }
         }
+        .sheet(item: $correction) { draft in
+            BankCorrectionPanel(draft: draft) { updated in
+                let revised = try updated.applying(to: text, accounts: Self.accounts)
+                if beforeCorrections[updated.id] == nil { beforeCorrections[updated.id] = updated.original }
+                text = revised
+                confirmedOrigin = false
+                review()
+            }
+        }
         .sheet(isPresented: $importing) {
             if let repository {
                 BankImportPanel(repository: repository, report: bank?.statement, onImported: onImported)
@@ -104,6 +116,7 @@ struct StatementCSVPreview: View {
             if let source = mappingSource {
                 BankMappingPanel(source: source, onApply: { csv in
                     mapping = false
+                    beforeCorrections = [:]
                     text = csv
                     origin = "Colunas mapeadas"
                     confirmedOrigin = false
@@ -126,6 +139,9 @@ struct StatementCSVPreview: View {
         .foregroundColor(.text)
         .onAppear { review() }
         .onDisappear {
+            beforeCorrections = [:]
+            correction = nil
+            bundledExample = true
             mappingSource = nil
             mapping = false
             reference = nil
@@ -157,6 +173,7 @@ struct StatementCSVPreview: View {
 
     private var editor: some View {
         TextEditor(text: Binding(get: { text }, set: { value in
+            beforeCorrections = [:]
             text = value
             bundledExample = false
             comparePrevious = false
@@ -184,6 +201,7 @@ struct StatementCSVPreview: View {
                 bundledExample = true
                 origin = "Exemplo CSV"
                 comparePrevious = false
+                beforeCorrections = [:]
                 text = Self.sample
                 review()
             }
@@ -217,6 +235,11 @@ struct StatementCSVPreview: View {
         } else if let report {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
+                    if reference != nil && !confirmedOrigin {
+                        Label("Comparação suspensa. A prévia mostra só o segundo extrato. Confira as linhas, a conta e a moeda antes de confirmar a origem novamente.", systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(Color.warning)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if let bank, let currency = bank.currency {
                         BankBalancePanel(review: bank, currency: currency).id(revision)
                         if bank.comparing && report.rows.contains(where: { $0.status == .conflict || $0.status == .review }) {
@@ -231,7 +254,18 @@ struct StatementCSVPreview: View {
                     Text(summary(report)).font(.subheadline.bold())
                     totals(report)
                     ForEach(report.rows, id: \.line) { row in
-                        rowView(row)
+                        VStack(alignment: .leading, spacing: 6) {
+                            rowView(row)
+                            if let original = beforeCorrections[row.line], original != row.original {
+                                Text("Antes da correção · \(original)")
+                                    .font(.caption.monospaced()).textSelection(.enabled)
+                            }
+                            if row.original.components(separatedBy: ";").count == 6 {
+                                Button("Corrigir linha \(row.line)…") {
+                                    correction = BankCorrection(row: row, text: text)
+                                }
+                            }
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -316,6 +350,7 @@ struct StatementCSVPreview: View {
     }
 
     private func load(_ url: URL) {
+        beforeCorrections = [:]
         reading?.cancel()
         mappingSource = nil
         confirmedOrigin = false
@@ -366,17 +401,30 @@ struct StatementCSVPreview: View {
         }
     }
 
+    /// Se a comparação falhar, conserva as linhas do segundo extrato para correção.
+    nonisolated static func reviewStatement(_ text: String, accounts: [String: String],
+                                            confirmedReference: String?) throws -> BankReview {
+        do {
+            return try BankReview(text, accounts: accounts, reference: confirmedReference,
+                                  sameSourceConfirmed: confirmedReference != nil)
+        } catch BankReview.Problem.reference {
+            return try BankReview(text, accounts: accounts)
+        }
+    }
+
     private func review() {
         do {
             clearResult()
             if bundledExample && comparePrevious {
                 sampleReport = try StatementCSV.preview(text, accounts: Self.accounts, existing: Self.prior)
             } else {
-                bank = try BankReview(text, accounts: Self.accounts, reference: confirmedOrigin ? reference : nil, sameSourceConfirmed: confirmedOrigin)
+                let confirmed = confirmedOrigin ? reference : nil
+                confirmedOrigin = false
+                let result = try Self.reviewStatement(text, accounts: Self.accounts, confirmedReference: confirmed)
+                bank = result
+                confirmedOrigin = result.comparing
             }
             formatMessage = nil
-        } catch let error as BankReview.Problem {
-            formatMessage = error.localizedDescription
         } catch StatementCSV.Problem.size {
             formatMessage = "Use 1 a 1.000 linhas de dados, até 2 KiB por linha e 256 KiB no total."
         } catch {
