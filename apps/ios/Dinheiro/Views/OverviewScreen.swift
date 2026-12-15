@@ -32,13 +32,37 @@ struct OverviewScreen: View {
 
     var body: some View {
         ScrollView {
+            #if os(macOS)
+            VStack(alignment: .leading, spacing: 23) {
+                cardsSection
+                chartSection
+                if case .loaded(let dto) = cardsPhase {
+                    Divider()
+                    breakdown(dto)
+                    Divider()
+                    Text("Moeda de exibição · \(fx.code)   ·   " + (fx.rate.map {
+                        "PTAX de referência · " + $0.formatted(.number.precision(.fractionLength(4...6)).locale(Locale(identifier: "pt_BR"))) + " BRL/USD"
+                    } ?? "Sem cotação de referência"))
+                    .font(.callout).foregroundStyle(.secondary)
+                }
+            }
+            .tint(Color(hex: 0xAAA5FF))
+            .frame(maxWidth: 1100, alignment: .leading)
+            .padding(32)
+            .frame(maxWidth: .infinity)
+            #else
             VStack(alignment: .leading, spacing: 16) {
                 cardsSection
                 chartSection
             }
             .padding(16)
+            #endif
         }
+        #if os(macOS)
+        .background(Color(hex: 0x191A24))
+        #else
         .background(Color.bg)
+        #endif
         .environment(\.colorScheme, .dark)
         .navigationTitle("Visão geral")
         .task(id: cardsAttempt) { await loadCards() }
@@ -110,6 +134,31 @@ struct OverviewScreen: View {
             LoadStateView(state: .failure(message, { cardsAttempt += 1 }))
                 .frame(minHeight: 120)
         case .loaded(let dto):
+            #if os(macOS)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Saldo das contas").font(.system(size: 28, weight: .medium, design: .serif))
+                    Spacer()
+                    if let date = CivilDate.display(dto.today) {
+                        Text("Mês até \(date)").foregroundStyle(.secondary)
+                    }
+                }
+                if let total = dto.netWorth?.value(in: fx) {
+                    Text(Money(total).formatted(fx.code))
+                        .font(.system(size: 46, weight: .semibold)).monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.45)
+                } else {
+                    Text("Subtotal indisponível").font(.title2)
+                    Text("Confira as moedas de origem e a cotação.").foregroundStyle(.secondary)
+                }
+                if let pair = dto.netWorth {
+                    DisclosureGroup("Contas ativas · Ver composição por moeda") {
+                        LabeledContent("BRL", value: pair.BRL.formatted("BRL"))
+                        LabeledContent("USD", value: pair.USD.formatted("USD"))
+                    }.foregroundStyle(Color(hex: 0xB8B4FF))
+                }
+            }
+            #else
             let income = dto.income?.value(in: fx)
             let expenses = dto.expenses?.value(in: fx)
             let balance = income.flatMap { i in expenses.map { i - $0 } }
@@ -129,12 +178,34 @@ struct OverviewScreen: View {
                         .font(.footnote).foregroundStyle(Color.muted)
                 }
             }
+            #endif
         }
     }
 
+    #if os(macOS)
+    private func breakdown(_ dto: CurrencyDashboard) -> some View {
+        let cash = OverviewCashSummary(income: dto.income?.value(in: fx),
+                                       expenses: dto.expenses?.value(in: fx), currency: fx.code)
+        let reserve = OverviewReserve(currency: fx.code).id(fx.code)
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 24) {
+                cash.frame(minWidth: 300)
+                Divider()
+                reserve.frame(minWidth: 300)
+            }
+            VStack(alignment: .leading, spacing: 24) {
+                cash
+                Divider()
+                reserve
+            }
+        }
+    }
+    #else
     private func metric(_ title: String, _ amount: Decimal?) -> some View {
         MetricCard(title: title, value: amount.map { Money($0).formatted(fx.code) } ?? "Indisponível")
     }
+
+    #endif
 
     // MARK: - Gráfico
 
@@ -152,7 +223,11 @@ struct OverviewScreen: View {
                 .frame(minHeight: 160)
         case .loaded(let dto):
             if let points = dto.points(in: fx) {
+                #if os(macOS)
+                OverviewHistory(points: points, currency: fx.code)
+                #else
                 MonthlyCashFlowChart(points: points, currency: fx.code)
+                #endif
             } else {
                 Text("Fluxo indisponível. Confira a moeda de origem dos lançamentos e a cotação.")
                     .foregroundStyle(Color.muted)
