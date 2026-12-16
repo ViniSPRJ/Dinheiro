@@ -29,6 +29,9 @@ struct AppNavigation<Content: View>: View {
     private let content: (AppSection) -> Content
 
     #if os(iOS)
+    // A troca entre abas e barra lateral recria o extrato. Guarde apenas
+    // a página na navegação da sessão e consulte os dados de novo.
+    @State private var statementPage = 1
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
     @State private var selection: AppSection = .overview
@@ -44,9 +47,9 @@ struct AppNavigation<Content: View>: View {
     var body: some View {
         #if os(iOS)
         if horizontalSizeClass == .compact {
-            tabNavigation
+            tabNavigation.environment(\.statementPage, $statementPage)
         } else {
-            sidebarNavigation
+            sidebarNavigation.environment(\.statementPage, $statementPage)
         }
         #else
         sidebarNavigation
