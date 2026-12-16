@@ -1,6 +1,6 @@
 # Dinheiro 2.0 · Revisão patrimonial e planejamento pessoal
 
-**Estado de entrega · 16/12/2026 · PR #25 e incremento V2-02g**
+**Estado de entrega · 16/12/2026 · PR #26 e incremento V2-02h**
 
 Em cinco minutos no Mac, quero entender o que mudou no meu patrimônio, quanto veio do câmbio e se meu plano continua viável. Se houver uma diferença, quero chegar à fonte. Se uma meta estiver em risco, quero testar uma alternativa sem alterar meus dados.
 
@@ -8,19 +8,27 @@ Esta proposta complementa o [PRD 1.2](PRD.md), que continua regendo a homologaç
 
 ## Situação em 16/12/2026
 
-Base integrada até o PR #25 (`53ebb40`). Esta revisão acrescenta V2-02g. **O piloto ainda não começou.** Uma prévia com saldos conferidos indica consistência dentro do arquivo. Para saber se os lançamentos já existem na conta, é preciso comparar com o histórico autenticado.
+Base integrada até o PR #26 (`9aa6622`). Esta revisão acrescenta V2-02h. **O piloto ainda não começou.** Uma prévia com saldos conferidos indica consistência dentro do arquivo. Para saber se os lançamentos já existem na conta, é preciso comparar com o histórico autenticado.
 
 | Frente | O que funciona | O que falta para o aceite |
 |---|---|---|
 | B12 · Consulta Apple | [Rodada 12](registros/aceite-consulta.md) com teclado simulado no Mac, rolagem, rotação, recuperação de falhas e conservação da página do extrato no iPad | Servidor privado HTTPS com conta descartável, biometria e Keychain em aparelho, VoiceOver falado, botão Sair por teclado e Split View com outro app |
 | V2-01 e 03 · Patrimônio | Conferência por fonte, saldos por moeda, dívidas, pares, PTAX histórica e decomposição com referências de teste | Definir fontes e validade, atualizar o calendário após 2026, persistir versões e comparar dois fechamentos reais com evidência independente e diferenças explicadas |
-| V2-02 · Importação | CSV, OFX XML, XLSX, prévia de imagens, PDF de até 12 páginas e conferência local do layout Santander em BRL. A gravação de linhas de tabela foi ensaiada em conta de teste | Revisar e corrigir linhas de PDF, vincular conta e origem, conferir duplicidades contra histórico, confirmar lote com reversão auditável e definir retenção de documentos. Outros layouts e OCR exigem conferência manual |
+| V2-02 · Importação | CSV, OFX XML, XLSX, prévia de imagens, PDF de até 12 páginas e conferência local do layout Santander em BRL. Data e descrição editáveis na prévia Santander, com sinalização de coincidências. A gravação de linhas de tabela foi ensaiada em conta de teste | Tratar divergências de valor ou saldo, vincular conta e origem, conferir duplicidades contra histórico, confirmar lote com reversão auditável e definir retenção de documentos. Outros layouts e OCR exigem conferência manual |
 | V2-04 · Revisão semanal | Três visões em demonstração e consultas autenticadas de teste | Integrar patrimônio, meta e cobertura das fontes no mesmo período real, com explicação de lacunas e cotação por fechamento |
 | V2-05 e 06 · Planejamento | Simulações de prazo e aporte, projeção de reserva de teste e alerta em memória | Cadastrar moeda e reserva sem uso duplicado, apurar capacidade no fluxo conciliado e recuperar alertas e adiamentos entre sessões |
 | V2-07 · Piloto | [Proposta de persistência](registros/persistencia-piloto.md) e conferências sintéticas | Aprovar B12 e V2-01 a 06, implementar e validar armazenamento protegido, recuperação e descarte, obter consentimento específico e executar as seis semanas da seção 6 |
 | V2-08 a 10 · Após o piloto | Há protótipos isolados de IA e MCP | Cenários de vida, pesquisa contextual e integração opcional do copiloto híbrido e MCP com a mesma camada de cálculo, permissões e auditoria |
 
 **Fila original e distribuição.** Os 25 cartões C–G [em revisão](registros/candidatos.md) incluem cache, escrita manual, orçamentos, carteira, IA e extensões. Validar cada escopo antes de aprovar. A escrita manual ainda é simulação. Restam ambiente privado, ensaio de backup e migrações, privacidade, assinatura e [distribuição autorizada](registros/distribuicao.md). A consulta atual continua em teste nos três destinos. As novas telas de iPad exigem piloto aprovado e oito semanas efetivas de uso no Mac, incluindo as semanas válidas do piloto.
+
+### Próxima fonte patrimonial · IRPF 2026
+
+**Planejado para V2-01 e V2-03.** A declaração ainda não foi fornecida. Usar cada bem, direito ou dívida como referência histórica. Preservar exercício, data-base lida no documento, titular, moeda, valor declarado e página de origem. Manter avaliação atual, sua fonte e sua data em campos separados.
+
+Antes de incorporar um item, mostrar as possíveis correspondências e pedir confirmação do vínculo. Uma posição já incluída na corretora entra uma vez no patrimônio. Reimportar a mesma declaração não cria outro bem. Uma retificação deve abrir comparação com a versão anterior. Se faltar avaliação atual ou cobertura de dívidas, mostrar o subtotal e as pendências. Uma mudança no conjunto de bens exige rever a comparabilidade entre fechamentos.
+
+Validar primeiro com exemplos fictícios de bem já cadastrado, dívida, posição sem preço, retificação e reimportação. A entrega do arquivo para análise local não autoriza retenção, envio a modelos ou escrita no histórico.
 
 ## 1. A experiência semanal
 
@@ -71,7 +79,7 @@ O protótipo sintético MCP-01 já existente fica como evidência técnica. O pi
 | V2-09 | Pesquisa contextual após V2-08 | Comparar antes e depois de uma substituição hipotética com sobreposição conhecida. Identificar cobertura insuficiente sem inferir exposição zero |
 | V2-10 | Copiloto e MCP opcionais após V2-09 | Com a mesma versão de fontes, moeda e período, comparar o resultado determinístico interno com a projeção autorizada entregue ao agente. Testar negativas e auditoria local |
 
-O [contrato V2-01](registros/fechamentos.md) já tem implementação e testes com dados sintéticos no backend. As [prévias V2-02a a V2-02g](registros/importacao.md) permitem conferir CSV, OFX XML, XLSX, PDF textual ou digitalizado e imagens sintéticas no Mac. O Mac permite mapear colunas, comparar dois extratos fictícios e conferir o saldo do período. A prévia de recibos mostra a imagem e o texto lado a lado. V2-02f permite conferir o PDF de exemplo contra uma saída única no histórico sintético, sem persistir o vínculo. A [conferência V2-03](registros/conciliacao.md) compara contas por moeda e permite vincular movimentos, pagamentos e aquisições durante a revisão. O fechamento corrente no Mac exige saldos conferidos, valores de mercado informados e confirmação de cobertura de passivos. A conversão exige PTAX da data. O Mac permite simular a variação com uma base anterior manual, separando saldo, câmbio e ajuste de centavos. A comparação de dois fechamentos históricos reais verificados e o fluxo completo de documentos continuam pendentes. O primeiro resultado utilizável reúne 01–06 no Mac com dados sintéticos. V2-02e permite conferir linhas contra o histórico autenticado e confirmar a gravação em conta de teste com recibo por lote. As prévias locais e simulações usam memória temporária. Antes do piloto, validar retenção, recuperação entre sessões, autorização para dados reais e preferências sincronizadas.
+O [contrato V2-01](registros/fechamentos.md) já tem implementação e testes com dados sintéticos no backend. As [prévias V2-02a a V2-02h](registros/importacao.md) permitem conferir CSV, OFX XML, XLSX, PDF textual ou digitalizado e imagens sintéticas no Mac. O Mac permite mapear colunas, comparar dois extratos fictícios e conferir o saldo do período. A prévia de recibos mostra a imagem e o texto lado a lado. V2-02f permite conferir o PDF de exemplo contra uma saída única no histórico sintético, sem persistir o vínculo. A [conferência V2-03](registros/conciliacao.md) compara contas por moeda e permite vincular movimentos, pagamentos e aquisições durante a revisão. O fechamento corrente no Mac exige saldos conferidos, valores de mercado informados e confirmação de cobertura de passivos. A conversão exige PTAX da data. O Mac permite simular a variação com uma base anterior manual, separando saldo, câmbio e ajuste de centavos. A comparação de dois fechamentos históricos reais verificados e o fluxo completo de documentos continuam pendentes. O primeiro resultado utilizável reúne 01–06 no Mac com dados sintéticos. V2-02e permite conferir linhas contra o histórico autenticado e confirmar a gravação em conta de teste com recibo por lote. As prévias locais e simulações usam memória temporária. Antes do piloto, validar retenção, recuperação entre sessões, autorização para dados reais e preferências sincronizadas.
 
 A [prévia V2-04](registros/painel-semanal.md) reúne patrimônio, cobertura e trajetória da viagem no Mac. Os períodos, saldos, movimentos e cotações são fictícios. Em V2-04b, a ação **Consultar meta de teste** abre uma [projeção autenticada](registros/meta-viagem.md) com tabela e faixa opcional. Os dados do perfil de teste permanecem separados do exemplo. A [revisão integrada de V2-01 a V2-06](registros/revisao-integrada.md) acrescenta a consulta de dois fechamentos autenticados do perfil fictício, a correção de extratos, a conferência das parcelas da variação e o acompanhamento temporário da meta. Com movimentos e referências independentes no perfil de teste, o Mac separa aportes, rendimentos, gastos e câmbio. Transferências internas na mesma moeda ficam fora das parcelas externas. No histórico fictício, conversões BRL/USD vinculam os dois valores e separam o efeito da conversão à PTAX final, a reavaliação do saldo inicial e as tarifas documentadas.
 
@@ -132,6 +140,8 @@ O primeiro incremento do [contrato de câmbio](registros/contrato.md) permite ao
 ### 2.3. Documentos
 
 **V2-02g no Mac.** A [prévia multipágina](registros/importacao.md#v2-02g--extrato-pdf-multipágina-no-mac) aceita até 12 páginas. No layout Santander textual em BRL, conferir cada saldo antes de exibir os totais. OCR, layout desconhecido ou divergência mantêm a revisão manual. O PDF não cria lançamentos no histórico.
+
+**V2-02h no Mac.** A revisão local permite corrigir data e descrição, restaurar o original e conferir possíveis repetições entre páginas. Preservar valores, saldos e todas as linhas. Uma coincidência dentro do PDF não confirma duplicidade no histórico.
 
 Seguir a [especificação de importação](registros/importacao.md). Começar por CSV e OFX, depois XLSX, PDF textual, digitalização e fotos PNG/JPEG. A prévia mostra original ao lado da extração, página ou linha, moeda, data, sinal, confiança e motivo de rejeição. Diferenciar recibo de extrato. Um recibo pode comprovar uma compra já registrada.
 
