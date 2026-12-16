@@ -140,7 +140,7 @@ struct DocumentReview: View {
         return VStack(alignment: .leading, spacing: 8) {
             Text("Extrato · \(CivilDate.display(statement.start) ?? statement.start) a \(CivilDate.display(statement.end) ?? statement.end) · \(statement.rows.count) lançamentos")
                 .font(.headline)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), alignment: .leading)], alignment: .leading, spacing: 6) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 156), alignment: .leading)], alignment: .leading, spacing: 6) {
                 metric("Saldo inicial", statement.opening)
                 metric("Entradas (\(incoming))", statement.credits)
                 metric("Saídas (\(outgoing))", statement.debits)

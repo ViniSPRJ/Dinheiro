@@ -60,6 +60,9 @@ Em **Explorar sem conta → Importação → Abrir arquivo**, escolha um PDF de 
 - **Limite de uso.** O leitor não comprova origem bancária nem identifica o titular. Nenhum identificador de transação é inventado. Essa prévia não envia o PDF ou as linhas para o servidor, não executa IA generativa e não grava lançamentos. A conferência com o histórico e o recibo de lote de V2-02e continuam separados.
 - **Regressão.** [Testes do núcleo](../../../apps/ios/Tests/SantanderStatementTests.swift) usam três páginas fictícias, inclusive movimentos no mesmo dia e resumos com erros compensados. [Testes do Mac](../../../apps/ios/AppleTests/MultipageTests.swift) geram PDFs em memória e verificam a leitura pelo subprocesso, ordem, miniaturas, limites de páginas, recusa de arquivo corrompido e suspensão de totais em documento misto. Não versionar extratos pessoais.
 
+Em 16/12/2026, com Xcode 27.3, a cópia de teste do Mac abriu um PDF textual fictício de três páginas pelo leitor do app. Dois cliques em Próxima alternaram a imagem e os grupos de 13, 16 e 8 linhas, preservando o resumo. A abertura foi iniciada pelo teste, sem automatizar o seletor de arquivos. O teste de integração independente gera duas páginas em memória e valida a resposta do subprocesso.
+
+
 ## V2-02c · Conferência de recibos no Mac
 
 Em **Importação → Abrir arquivo**, selecione o [PDF digitalizado fictício](recibos/Digitalizado.pdf). O leitor isolado renderiza uma imagem de até 1.800 pixels no maior lado e mostra o texto ao lado. Para PDF, tenta primeiro a camada textual. Se ela estiver vazia, usa Vision na imagem, como em fotos. Use **Ampliar** para conferir o original. PDFs com texto parcial ou invisível podem divergir da imagem. Uma leitura correta do total não garante que o OCR preservou as linhas e colunas.

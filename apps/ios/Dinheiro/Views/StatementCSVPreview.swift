@@ -160,7 +160,8 @@ struct StatementCSVPreview: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Prévia de documentos e planilhas")
                 .font(.headline)
-            Text(repository == nil ? "Prévia local com dados fictícios. Nenhum lançamento será criado."
+            Text(document != nil ? "Confira o original antes de usar os valores. Nenhum lançamento será criado."
+                 : repository == nil ? "Prévia local com dados fictícios. Nenhum lançamento será criado."
                  : "Use uma conta de teste. A conciliação envia as linhas após revisão e só grava com sua confirmação.")
                 .font(.footnote.weight(.semibold))
                 .foregroundColor(.warning)
