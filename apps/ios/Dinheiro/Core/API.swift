@@ -145,34 +145,60 @@ actor API {
         return created.account
     }
 
+    private struct ImportRequest: Encodable {
+        let draft: BankImportDraft
+        let batchId: String
+    }
+
     // No automatic replay of writes, including after an expired access token.
     func bankImport(_ draft: BankImportDraft, batchId: String?) async throws -> BankImportResult {
-        struct Confirmation: Encodable { let draft: BankImportDraft; let batchId: String }
         guard let current = token, !closed else { throw APIError.expired }
         guard pendingImport == nil else { throw ImportFailure.pending }
+        try draft.validateImportRequest(batchId)
         let encoder = JSONEncoder()
         if let batchId {
-            let body = try encoder.encode(Confirmation(draft: draft, batchId: batchId))
+            let body = try encoder.encode(ImportRequest(draft: draft, batchId: batchId))
             try Task.checkCancellation()
             pendingImport = (draft, batchId)
             do {
-                return try await request("transactions/import", body: body, bearer: current)
+                let result: BankImportResult = try await request("transactions/import", body: body, bearer: current)
+                return try result.checked(for: draft, batchId: batchId, operation: .confirm)
             } catch ImportFailure.rejected {
                 pendingImport = nil
                 throw ImportFailure.rejected
             }
         }
-        return try await idempotent("transactions/import/preview", body: encoder.encode(draft))
+        let result: BankImportResult = try await idempotent("transactions/import/preview", body: encoder.encode(draft))
+        return try result.checked(for: draft, batchId: nil, operation: .preview)
+    }
+
+    func pdfReceipt(_ draft: BankImportDraft, batchId: String) async throws -> BankImportResult {
+        guard draft.isTestPDF else { throw APIError.invalidResponse }
+        try draft.validateImportRequest(batchId)
+        let receipt: BankImportResult = try await get("transactions/import/\(batchId)")
+        guard receipt.confirmed else { throw APIError.invalidResponse }
+        return try receipt.checked(for: draft, batchId: batchId, operation: .resolve)
+    }
+
+    func reversePDFImport(_ draft: BankImportDraft, batchId: String) async throws -> BankImportResult {
+        guard let current = token, !closed else { throw APIError.expired }
+        guard draft.isTestPDF else { throw APIError.invalidResponse }
+        try draft.validateImportRequest(batchId)
+        let body = try JSONEncoder().encode(ImportRequest(draft: draft, batchId: batchId))
+        let result: BankImportResult = try await request("transactions/import/reverse", body: body, bearer: current)
+        return try result.checked(for: draft, batchId: batchId, operation: .reverse)
     }
 
     enum ImportFailure: Error { case rejected, pending }
 
     func resolveImport(_ batchId: String) async throws -> BankImportResult {
-        struct Resolution: Encodable { let draft: BankImportDraft; let batchId: String }
         guard !closed, let pendingImport,
               pendingImport.batchId == batchId else { throw APIError.expired }
-        let body = try JSONEncoder().encode(Resolution(draft: pendingImport.draft, batchId: batchId))
-        return try await idempotent("transactions/import/resolve", body: body)
+        let draft = pendingImport.draft
+        try draft.validateImportRequest(batchId)
+        let body = try JSONEncoder().encode(ImportRequest(draft: draft, batchId: batchId))
+        let result: BankImportResult = try await idempotent("transactions/import/resolve", body: body)
+        return try result.checked(for: draft, batchId: batchId, operation: .resolve)
     }
 
     func acknowledgeImport(_ batchId: String) {
@@ -269,5 +295,58 @@ actor API {
         case 403: throw APIError.forbidden
         default: throw APIError.unavailable
         }
+    }
+}
+
+private extension BankImportDraft {
+    var isTestPDF: Bool { source == "santander-pdf-test" }
+
+    func validateImportRequest(_ batchId: String?) throws {
+        guard isTestPDF else {
+            guard pdfVersion == nil else { throw APIError.invalidResponse }
+            return
+        }
+        guard pdfVersion?.wholeMatch(of: /[a-f0-9]{64}/) != nil,
+              currency == "BRL", (1...200).contains(rows.count),
+              Set(rows.map(\.sourceId)).count == rows.count else { throw APIError.invalidResponse }
+        if let batchId, batchId.wholeMatch(of: /[a-f0-9]{64}/) == nil { throw APIError.invalidResponse }
+    }
+}
+
+private extension BankImportResult {
+    enum Operation { case preview, confirm, resolve, reverse }
+
+    func checked(for draft: BankImportDraft, batchId expected: String?, operation: Operation) throws -> Self {
+        guard draft.isTestPDF else { return self }
+        guard batchId.wholeMatch(of: /[a-f0-9]{64}/) != nil,
+              expected == nil || batchId == expected else { throw APIError.invalidResponse }
+
+        switch operation {
+        case .preview:
+            guard !confirmed, reversed != true else { throw APIError.invalidResponse }
+        case .resolve where !confirmed:
+            guard rows.isEmpty, reversed != true else { throw APIError.invalidResponse }
+            return self
+        case .confirm:
+            guard confirmed, reversed != true else { throw APIError.invalidResponse }
+        case .reverse:
+            guard confirmed, reversed == true else { throw APIError.invalidResponse }
+        case .resolve:
+            break
+        }
+
+        guard rows.count == draft.rows.count,
+              !confirmed || rows.contains(where: { $0.status == "imported" }) else { throw APIError.invalidResponse }
+        var ids = Set<String>()
+        for row in rows {
+            if row.status == "duplicate" || (confirmed && row.status == "imported") {
+                guard let id = row.transactionId, id.wholeMatch(of: /[a-zA-Z0-9_.:-]{1,128}/) != nil,
+                      ids.insert(id).inserted else { throw APIError.invalidResponse }
+            } else {
+                guard !confirmed, ["new", "review", "conflict"].contains(row.status),
+                      row.transactionId == nil else { throw APIError.invalidResponse }
+            }
+        }
+        return self
     }
 }

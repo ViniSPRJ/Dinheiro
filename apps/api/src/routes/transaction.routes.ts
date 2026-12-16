@@ -1,4 +1,4 @@
-import { previewBankImport, confirmBankImport, resolveBankImport, bankImportReceipt } from '../controllers/bankImport.controller.js';
+import { previewBankImport, confirmBankImport, resolveBankImport, reverseBankImport, bankImportReceipt } from '../controllers/bankImport.controller.js';
 import { Router } from 'express';
 import multer from 'multer';
 import { TransactionController } from '../controllers/transaction.controller.js';
@@ -16,6 +16,7 @@ router.get('/search', TransactionController.search);
 router.post('/bulk-delete', TransactionController.bulkDelete);
 router.post('/import/preview', previewBankImport);
 router.post('/import/resolve', resolveBankImport);
+router.post('/import/reverse', reverseBankImport);
 router.post('/import', confirmBankImport);
 router.get('/import/:batchId', bankImportReceipt);
 router.post('/extract-receipt', upload.single('file'), TransactionController.extractReceipt);

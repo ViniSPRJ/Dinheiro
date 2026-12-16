@@ -4,6 +4,7 @@ import SwiftUI
 struct DocumentReview: View {
     let preview: LocalStatement.Document
     var repository: FinanceRepository? = nil
+    var onImported: @MainActor () -> Void = {}
     @State private var matching = false
     private enum Kind: String, CaseIterable { case unknown = "A identificar", receipt = "Recibo", statement = "Extrato" }
     @State private var kind = Kind.unknown
@@ -184,14 +185,14 @@ struct DocumentReview: View {
                     }
                 }.font(.callout)
             }
-            Label("Saldos conferidos linha a linha. Prévia local sem gravação.", systemImage: "checkmark.circle")
+            Label("PDF mantido neste dispositivo. Só linhas normalizadas escolhidas, com IDs informados, saem após consentimento explícito em perfil de teste; o arquivo não é enviado.", systemImage: "checkmark.circle")
                 .font(.callout)
             if repository != nil, review != nil {
                 Button("Conferir com histórico de teste…") { reconciling = true }
                     .controlSize(.small)
                     .sheet(isPresented: $reconciling) {
                         if let repository, let review {
-                            PDFReconciliationPanel(review: review, repository: repository)
+                            PDFReconciliationPanel(review: review, repository: repository, onImported: onImported)
                         }
                     }
             }
