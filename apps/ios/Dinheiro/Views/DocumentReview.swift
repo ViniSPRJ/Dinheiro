@@ -10,6 +10,9 @@ struct DocumentReview: View {
     @State private var zoom = false
 
     @State private var index = 0
+    @State private var review: SantanderReview?
+    private struct Selection: Identifiable { let id: Int }
+    @State private var editing: Selection?
     @State private var showRows = true
 
     var body: some View {
@@ -42,6 +45,18 @@ struct DocumentReview: View {
                 } else if statement == nil {
                     Text("Não foi possível conferir todas as linhas e saldos. Revise cada página manualmente. Os totais ficam indisponíveis.")
                         .foregroundStyle(Color.warning)
+                }
+            }
+            .onAppear {
+                if review == nil { review = preview.statement.map(SantanderReview.init(statement:)) }
+            }
+            .sheet(item: $editing) { selection in
+                if let statement, let current = review, current.rows.indices.contains(selection.id) {
+                    PDFRowEditor(original: statement.rows[selection.id], current: current.rows[selection.id]) { day, text in
+                        var updated = current
+                        try updated.correct(index: selection.id, date: day, description: text)
+                        review = updated
+                    }
                 }
             }
             .onChange(of: index) { _, _ in zoom = false }
@@ -90,7 +105,8 @@ struct DocumentReview: View {
     private func reading(_ page: LocalStatement.Page, statement: SantanderStatement?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if let statement {
-                let rows = statement.rows.filter { $0.page == index + 1 }
+                let all = review?.rows ?? statement.rows
+                let rows = all.indices.filter { all[$0].page == index + 1 }
                 Picker("Conteúdo da página", selection: $showRows) {
                     Text("Lançamentos (\(rows.count))").tag(true)
                     Text(page.ocr ? "Texto OCR" : "Texto").tag(false)
@@ -101,7 +117,8 @@ struct DocumentReview: View {
                         LazyVStack(alignment: .leading, spacing: 8) {
                             if rows.isEmpty { Text("Nenhum lançamento nesta página.") }
                             ForEach(rows.indices, id: \.self) { position in
-                                let row = rows[position]
+                                let offset = rows[position]
+                                let row = all[offset]
                                 if position > 0 { Divider() }
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(CivilDate.display(row.date) ?? row.date)
@@ -113,6 +130,18 @@ struct DocumentReview: View {
                                         .font(.caption).monospacedDigit().foregroundStyle(.secondary)
                                 }
                                 .accessibilityElement(children: .combine)
+                                HStack {
+                                    Button("Revisar…") { editing = Selection(id: offset) }
+                                        .controlSize(.small)
+                                        .accessibilityLabel("Revisar lançamento \(offset + 1)")
+                                    if review?.changed.contains(offset) == true {
+                                        Text("Editado").font(.caption)
+                                    }
+                                    if review?.possibleDuplicates.contains(offset) == true {
+                                        Text("Mesma data e valor em outra linha")
+                                            .font(.caption).foregroundStyle(Color.warning)
+                                    }
+                                }
                             }
                         }
                         .textSelection(.enabled)
@@ -145,6 +174,14 @@ struct DocumentReview: View {
                 metric("Entradas (\(incoming))", statement.credits)
                 metric("Saídas (\(outgoing))", statement.debits)
                 metric("Saldo final", statement.closing)
+            }
+            if let review, !review.changed.isEmpty || !review.possibleDuplicates.isEmpty {
+                HStack {
+                    Text("Linhas editadas: \(review.changed.count) · Coincidências de data e valor: \(review.possibleDuplicates.count)")
+                    if !review.changed.isEmpty {
+                        Button("Desfazer todas as edições") { self.review?.restoreAll() }.controlSize(.small)
+                    }
+                }.font(.callout)
             }
             Label("Saldos conferidos linha a linha. Prévia local sem gravação.", systemImage: "checkmark.circle")
                 .font(.callout)

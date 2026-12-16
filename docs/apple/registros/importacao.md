@@ -63,6 +63,14 @@ Em **Explorar sem conta → Importação → Abrir arquivo**, escolha um PDF de 
 Em 16/12/2026, com Xcode 27.3, a cópia de teste do Mac abriu um PDF textual fictício de três páginas pelo leitor do app. Dois cliques em Próxima alternaram a imagem e os grupos de 13, 16 e 8 linhas, preservando o resumo. A abertura foi iniciada pelo teste, sem automatizar o seletor de arquivos. O teste de integração independente gera duas páginas em memória e valida a resposta do subprocesso.
 
 
+## V2-02h · Revisão local do extrato Santander
+
+1. Abra um PDF textual reconhecido, escolha **Revisar** e compare a linha com o original. Edite a data civil no período, respeitando as linhas vizinhas, e a descrição em uma linha de até 200 caracteres. Um erro preserva a prévia anterior. Cancelar descarta a edição em curso.
+2. Aplique a mudança e troque de página. A [revisão](../../../apps/ios/Dinheiro/Core/SantanderReview.swift) mantém a página, o valor assinado e o saldo originais. A contagem de coincidências inclui todas as linhas com a mesma data e valor assinado, mesmo em páginas diferentes. Revise cada uma. Nenhuma é excluída.
+3. Restaure a linha se a ordem permitir ou desfaça todas as edições. Fechar a prévia ou abrir outro documento descarta a revisão. O índice da linha só vale nesta prévia. Faltam vínculo de conta e origem, comparação com histórico e confirmação de lote para PDFs.
+
+[Testes sintéticos](../../../apps/ios/Tests/SantanderReviewTests.swift) cobrem edições inválidas, mudança de coincidências, preservação dos saldos e restauração.
+
 ## V2-02c · Conferência de recibos no Mac
 
 Em **Importação → Abrir arquivo**, selecione o [PDF digitalizado fictício](recibos/Digitalizado.pdf). O leitor isolado renderiza uma imagem de até 1.800 pixels no maior lado e mostra o texto ao lado. Para PDF, tenta primeiro a camada textual. Se ela estiver vazia, usa Vision na imagem, como em fotos. Use **Ampliar** para conferir o original. PDFs com texto parcial ou invisível podem divergir da imagem. Uma leitura correta do total não garante que o OCR preservou as linhas e colunas.
