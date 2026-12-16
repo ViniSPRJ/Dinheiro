@@ -3,16 +3,26 @@ import SwiftUI
 
 /// Folha separada para conferir o extrato revisado com o histórico de teste.
 /// A comparação usa `PDFReconciliation` do Core e as decisões usam `PDFDecisions` do Core.
-/// Consulta o histórico de novo antes de calcular. Não grava, não cria lançamentos e não exclui.
+/// A comparação e a seleção são locais. O envio exige uma ação separada na folha do lote.
 /// Fechar, trocar de conta, reconsultar ou qualquer falha descarta a comparação, as decisões e as páginas.
 struct PDFReconciliationPanel: View {
     let review: SantanderReview
     let repository: FinanceRepository
+    let onImported: @MainActor () -> Void
 
     /// Tamanho da página de candidatos. Até este número, todos ficam visíveis sem paginação.
     private let pageSize = 5
 
+    private struct LocalPreview: Identifiable {
+        let id = UUID()
+        let draft: BankImportDraft
+        let accountName: String
+    }
+
     private struct Comparison {
+        let id = UUID()
+        var sourceIDs: [Int: String] = [:]
+        var previewError: String?
         let version: String
         let accountID: String
         let lines: [PDFReconciliation.Line]
@@ -37,6 +47,7 @@ struct PDFReconciliationPanel: View {
     @State private var accountID = ""
     @State private var originConfirmed = false
     @State private var comparison: Comparison?
+    @State private var preview: LocalPreview?
     @State private var loading = false
     @State private var message: String?
     @State private var generation = 0
@@ -62,7 +73,7 @@ struct PDFReconciliationPanel: View {
     var body: some View {
         List {
             Section("Consulta") {
-                Text("Somente perfil de teste. O PDF e as linhas não são enviados. A consulta traz apenas o histórico de teste. Nada é gravado, confirmado ou excluído.")
+                Text("Use apenas dados fictícios. A comparação consulta o histórico de teste e mantém o PDF no Mac. Só as linhas selecionadas poderão ser enviadas com sua autorização na próxima janela.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
@@ -105,6 +116,9 @@ struct PDFReconciliationPanel: View {
         .listStyle(.inset)
         .safeAreaInset(edge: .bottom) {
             HStack {
+                if let visible, !visible.sourceIDs.isEmpty {
+                    batchControls(visible)
+                }
                 Spacer()
                 Button("Fechar") { dismiss() }
                     .buttonStyle(.bordered)
@@ -121,6 +135,10 @@ struct PDFReconciliationPanel: View {
         }
         .onChange(of: originConfirmed) { _, confirmed in
             if !confirmed { comparison = nil }
+        }
+        .sheet(item: $preview, onDismiss: { discard() }) { selection in
+            PDFImportPanel(repository: repository, draft: selection.draft,
+                           accountName: selection.accountName, onImported: onImported)
         }
         .onDisappear { discard() }
     }
@@ -163,6 +181,10 @@ struct PDFReconciliationPanel: View {
             Text("Decisões: vinculadas \(decisions.linkedCount) · marcadas sem vínculo \(decisions.distinctCount) · pendentes \(decisions.pendingCount)")
                 .monospacedDigit()
                 .fixedSize(horizontal: false, vertical: true)
+            Text("Para incluir uma linha sem correspondência, marque sem vínculo e informe o ID estável da operação na origem. Deixe em branco para excluir do lote. Use até 200 IDs únicos, com 1 a 100 letras de A a Z, números ou os sinais _ . : -")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             Button("Desfazer todas as decisões") { resetDecisions() }
                 .buttonStyle(.bordered)
                 .disabled(loading || decisions.linkedCount + decisions.distinctCount == 0)
@@ -199,6 +221,28 @@ struct PDFReconciliationPanel: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            if choice == .distinct {
+                if line.status != .noMatch {
+                    Text("Há candidatos no histórico. Esta linha fica fora do lote.")
+                } else if review.possibleDuplicates.contains(line.index) {
+                    Text("Outra linha do PDF tem a mesma data e valor. Ambas ficam fora do lote.")
+                } else if let asOf = ledger?.asOf, row.date <= asOf {
+                    TextField("ID de origem da operação", text: sourceID(for: line.index, comparisonID: comparison.id))
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityLabel("ID de origem da linha \(line.index + 1)")
+                    if let id = comparison.sourceIDs[line.index] {
+                        if id.wholeMatch(of: /[a-zA-Z0-9_.:-]{1,100}/) == nil {
+                            Text("Use de 1 a 100 caracteres (A–Z, a–z, 0–9, _ . : -), sem espaços.")
+                                .foregroundStyle(Color.warning)
+                        } else if comparison.sourceIDs.contains(where: { $0.key != line.index && $0.value == id }) {
+                            Text("Este ID já está em outra linha. Confira a identificação na origem.")
+                                .foregroundStyle(Color.warning)
+                        }
+                    }
+                } else {
+                    Text("Data posterior ao histórico de teste. Esta linha fica fora do lote.")
+                }
+            }
             if total > pageSize {
                 pager(line: line.index, page: page, start: start, end: end, total: total)
             }
@@ -206,6 +250,51 @@ struct PDFReconciliationPanel: View {
                 candidateRow(line.candidates[offset], ordinal: offset + 1, of: total,
                              line: line, decisions: comparison.decisions)
             }
+        }
+    }
+
+    private func sourceID(for index: Int, comparisonID: UUID) -> Binding<String> {
+        Binding {
+            comparison?.sourceIDs[index] ?? ""
+        } set: { value in
+            guard !loading, preview == nil, comparison?.id == comparisonID,
+                  comparison?.decisions.choice(for: index) == .distinct else { return }
+            comparison?.sourceIDs[index] = value.isEmpty ? nil : value
+            comparison?.previewError = nil
+        }
+    }
+
+    private func batchControls(_ selection: Comparison) -> some View {
+        let ids = selection.sourceIDs.values
+        let valid = ids.count <= 200 && Set(ids).count == ids.count &&
+            ids.allSatisfy { $0.wholeMatch(of: /[a-zA-Z0-9_.:-]{1,100}/) != nil }
+        return HStack {
+            VStack(alignment: .leading) {
+                Text("Selecionadas: \(ids.count) · Fora do lote: \(selection.lines.count - ids.count)")
+                    .monospacedDigit()
+                if !valid {
+                    Text("Confira os IDs. Limite de 200 linhas com IDs válidos e únicos.")
+                        .foregroundStyle(Color.warning)
+                } else if let error = selection.previewError {
+                    Text(error).foregroundStyle(Color.warning)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Button("Prévia local do lote") { preparePreview() }
+                .buttonStyle(.borderedProminent)
+                .disabled(loading || !valid)
+        }
+    }
+
+    private func preparePreview() {
+        guard !loading, originConfirmed, let visible, let ledger, let account = selectedAccount,
+              !visible.sourceIDs.isEmpty else { return }
+        do {
+            let draft = try PDFImport.make(review: review, decisions: visible.decisions, ledger: ledger,
+                                           accountID: account.id, sourceIDs: visible.sourceIDs)
+            preview = LocalPreview(draft: draft, accountName: account.name)
+        } catch {
+            comparison?.previewError = "Confira datas, descrições, valores e IDs das linhas selecionadas."
         }
     }
 
@@ -316,6 +405,7 @@ struct PDFReconciliationPanel: View {
         generation += 1
         session = UUID()
         loading = false
+        preview = nil
         ledger = nil
         accountID = ""
         originConfirmed = false
@@ -327,6 +417,8 @@ struct PDFReconciliationPanel: View {
         guard !loading, comparison != nil else { return }
         do {
             try comparison?.decisions.set(choice, for: index)
+            comparison?.sourceIDs[index] = nil
+            comparison?.previewError = nil
             message = nil
         } catch {
             message = "Esta escolha não pode ser aplicada. Confira se o candidato já está em outra linha."
@@ -336,6 +428,8 @@ struct PDFReconciliationPanel: View {
     private func resetDecisions() {
         guard !loading, comparison != nil else { return }
         comparison?.decisions.reset()
+        comparison?.sourceIDs.removeAll()
+        comparison?.previewError = nil
         message = nil
     }
 

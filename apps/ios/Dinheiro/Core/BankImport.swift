@@ -6,6 +6,7 @@ struct BankImportDraft: Codable, Sendable, Equatable {
     let accountId: String
     let currency: String
     let rows: [BankImportRow]
+    var pdfVersion: String? = nil
 }
 
 /// Linha de extrato. `amount` usa ponto decimal, dois dígitos e sinal negativo para débito.
@@ -21,6 +22,7 @@ struct BankImportResult: Codable, Sendable {
     let batchId: String
     let confirmed: Bool
     let rows: [BankImportOutcome]
+    var reversed: Bool? = nil
 }
 
 struct BankImportOutcome: Codable, Sendable, Equatable {

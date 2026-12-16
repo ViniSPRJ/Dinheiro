@@ -46,6 +46,23 @@ struct FinanceRepository: Sendable {
         return result
     }
 
+    func pdfReceipt(_ draft: BankImportDraft, batchId: String) async throws -> BankImportResult {
+        try await validate()
+        let receipt = try await api.pdfReceipt(draft, batchId: batchId)
+        try await validate()
+        return receipt
+    }
+
+    func reversePDFImport(_ draft: BankImportDraft, receipt: BankImportResult) async throws -> BankImportResult {
+        try await validate()
+        guard receipt.confirmed, receipt.reversed != true, receipt.rows.count == draft.rows.count,
+              receipt.rows.contains(where: { $0.status == "imported" }) else { throw APIError.invalidResponse }
+        let result = try await api.reversePDFImport(draft, batchId: receipt.batchId)
+        try await validate()
+        guard result.rows == receipt.rows else { throw APIError.invalidResponse }
+        return result
+    }
+
     func pendingImport() async throws -> (draft: BankImportDraft, batchId: String)? {
         try await validate()
         let pending = await api.pendingImport

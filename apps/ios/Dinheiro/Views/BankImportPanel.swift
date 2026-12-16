@@ -4,6 +4,7 @@ import SwiftUI
 /// Importa uma prévia local para uma conta real. Nada chega ao servidor antes da revisão;
 /// a gravação exige confirmação explícita e, se o resultado ficar incerto, só o recibo é consultado.
 struct BankImportPanel: View {
+    private static let reservedPDFSource = "santander-pdf-test"
     let repository: FinanceRepository
     let report: StatementCSV.Report?
     let onImported: @MainActor () -> Void
@@ -30,20 +31,27 @@ struct BankImportPanel: View {
     @State private var agreed = false
     @State private var message: String?
     @State private var job: Task<Void, Never>?
+    @State private var recoveringPDFImport = false
     private var currency: String? { guard let report else { return nil }; let codes = Set(report.credits.keys).union(report.debits.keys); return codes.count == 1 ? codes.first : nil }
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Importar extrato").font(.title2.bold())
-            VStack(alignment: .leading, spacing: 10) { content }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            if let message { Label(message, systemImage: "exclamationmark.triangle").foregroundColor(.danger) }
-            HStack {
-                Button("Fechar") { dismiss() }.keyboardShortcut(.cancelAction).disabled(isConfirming)
-                Spacer()
-                actions
+        Group {
+            if recoveringPDFImport {
+                PDFImportPanel(repository: repository, draft: nil, accountName: "Conta do lote de teste", onImported: onImported)
+            } else {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Importar extrato").font(.title2.bold())
+                    VStack(alignment: .leading, spacing: 10) { content }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    if let message { Label(message, systemImage: "exclamationmark.triangle").foregroundColor(.danger) }
+                    HStack {
+                        Button("Fechar") { dismiss() }.keyboardShortcut(.cancelAction).disabled(isConfirming)
+                        Spacer()
+                        actions
+                    }
+                }
+                .padding(20).frame(width: 640, height: 520)
+                .background(Color.bg).foregroundColor(.text)
             }
         }
-        .padding(20).frame(width: 640, height: 520)
-        .background(Color.bg).foregroundColor(.text)
         .interactiveDismissDisabled(isConfirming)
         .task { await loadAccounts() }
         .onDisappear { job?.cancel(); job = nil }
@@ -101,7 +109,7 @@ struct BankImportPanel: View {
     @ViewBuilder private var actions: some View {
         switch phase {
         case .choosing:
-            Button("Revisar") { review() }.buttonStyle(.borderedProminent).disabled(accountId == nil || source.wholeMatch(of: /[a-z0-9_.-]{1,48}/) == nil)
+            Button("Revisar") { review() }.buttonStyle(.borderedProminent).disabled(accountId == nil || source == Self.reservedPDFSource || source.wholeMatch(of: /[a-z0-9_.-]{1,48}/) == nil)
         case .reviewing(let draft):
             Button("Voltar para corrigir") { dismiss() }
             Button("Trocar conta") { back() }
@@ -164,6 +172,10 @@ struct BankImportPanel: View {
 
     private func loadAccounts() async {
         if let pending = try? await repository.pendingImport() {
+            if pending.draft.source == Self.reservedPDFSource {
+                recoveringPDFImport = true
+                return
+            }
             phase = .uncertain(pending.draft, pending.batchId, nil)
             return
         }
@@ -176,7 +188,8 @@ struct BankImportPanel: View {
     }
     private func back() { if job == nil { agreed = false; message = nil; phase = .choosing } }
     private func review() {
-        guard job == nil, let report, let accountId, accounts.contains(where: { $0.id == accountId }) else { return }
+        guard job == nil, source != Self.reservedPDFSource,
+              let report, let accountId, accounts.contains(where: { $0.id == accountId }) else { return }
         do {
             let draft = try BankImportDraft.make(report: report, accountId: accountId, source: source)
             guard draft.accountId == accountId, draft.currency == currency, !draft.rows.isEmpty else { throw Unexpected() }
@@ -184,7 +197,7 @@ struct BankImportPanel: View {
         } catch { message = "Use até 200 linhas aceitas, com identificadores de origem únicos e uma única moeda." }
     }
     private func preview(_ draft: BankImportDraft) {
-        guard job == nil else { return }
+        guard job == nil, draft.source != Self.reservedPDFSource else { return }
         agreed = false; message = nil; phase = .sending(draft)
         job = Task {
             defer { job = nil }
@@ -200,7 +213,7 @@ struct BankImportPanel: View {
         }
     }
     private func confirm(_ draft: BankImportDraft, batchId: String) {
-        guard job == nil, agreed else { return }
+        guard job == nil, agreed, draft.source != Self.reservedPDFSource else { return }
         message = nil; phase = .confirming
         job = Task {
             defer { job = nil }
