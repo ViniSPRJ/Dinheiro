@@ -2,6 +2,35 @@
 
 **Bloqueada para homologação.** A00–B11 cobrem a implementação local para macOS. A base é `49b116e7e6c091e7490be81611fe156655e074c8` em `feat/apple-native`, com alterações ainda sem commit no primeiro ensaio. O executável Release daquele ensaio tem SHA-256 `d5a1709b370c8880aa0789cd4338ad8666e9faf48be1e43323017068dd8326fe`. Repetir as verificações para qualquer nova revisão.
 
+## B12 · Rodada 12 em 15/12/2026
+
+**Bloqueada para liberação.** Base `195c52f`, macOS 27.2.1 arm64, Xcode 27.3 (27C47), simuladores iPhone 18 Pro e iPad Pro 13″ M5 com iOS 27.2. O código do app no início da rodada era igual ao de `f2724da`. Rodei `swift test --package-path apps/ios` com diretório temporário e os 517 testes passaram. Os três builds Release anteriores continuam registrados na rodada 10. Nesta rodada usei cópias Debug isoladas e servidor HTTP sintético em loopback. O servidor de teste ignora a senha.
+
+### Mac · A09 e sessão
+
+Na janela de teste com WindowGroup, ContentView e MacCommands, inseri dados fictícios nos editores em foco via NSTextView. Eventos locais de Tab mudaram os campos e Return enviou o formulário. Dois 401 provocaram uma renovação. ⌘2 mostrou R$ 100 e US$ 20 separados, ⌘3 mostrou a transferência de 10 com moeda não informada, ⌘4 preservou o CDB de R$ 90 diante do 503 da avaliação e ⌘1 voltou à visão geral. ⌘W fechou a janela e o servidor recebeu logout com resposta 200. A digitação física e a ativação do botão Sair por teclado seguem sem comprovação.
+
+### Simuladores · A09, B05 e M1
+
+O XCUITest temporário `R10/testMatrix` passou nos dois destinos em pt-BR com texto de acessibilidade M. O código das telas permaneceu intacto. A sequência cobriu entrada de A, saldo mensal 60, falha exclusiva de M1, recuperação, contas em moedas separadas, paginação com 29/02, rotação, saída e entrada de B com contas vazias. Cada servidor registrou uma consulta de investimentos e duas avaliações (503 e 200). As capturas de paisagem via app.screenshot() saíram recortadas nos dois destinos, apesar de a árvore conter o dia 29/02.
+
+- **iPhone.** O gesto genérico de rolagem passou na verificação de interatividade, mas a imagem ainda mostrava o CDB sob o cabeçalho. Repeti o fluxo e arrastei dentro da Carteira após Tentar novamente. Em `dragout-topo2.png`, CDB Banco e R$ 90,00 aparecem inteiros. Em `dragout-meio.png`, também se leem o subtotal de R$ 120,00, as duas ausências e o aviso de que o valor é parcial. O corte inicial se recupera por gesto.
+- **iPhone · rotação.** Em uma execução separada, a captura por XCUIScreen confirmou a página 2, a despesa de R$ 40 e o dia 29/02/2024 em paisagem e na volta ao retrato. A primeira tentativa falhou no seletor de saída. A repetição com o rótulo Sair passou e o servidor recebeu logout.
+- **iPad.** A tela cheia mostrou o CDB, o subtotal e o aviso em `pad-topo.png`. Em um host de 390 × 790 pt e classe compacta, a rolagem por gesto após a recuperação mostrou a linha do CDB e o aviso inteiro em `compactout-meio.png`.
+- **iPad · janela do sistema.** Arrastei a alça inferior de 1.032 × 1.376 para 375 × 910 pt após recuperar a avaliação. A primeira tentativa também falhou ao procurar a saída pelo identificador. Na repetição com alternativa pelo rótulo, a Carteira voltou a exibir CDB e subtotal após novas consultas de investimentos e avaliação. Os gestos alcançaram a seção fiscal e voltaram ao topo. A saída retornou ao formulário e gerou logout 200. As abas ainda cobrem parte do aviso na captura do topo. A janela flutuante não comprova Split View com outro app.
+
+### A09 e B07 · regressão ao trocar de largura
+
+Na base `195c52f`, o roteiro `back.swift` abriu Lançamentos na página 2 e reduziu a janela do iPad para 375 × 910 pt. A tela voltou à página 1 e o teste falhou ao procurar 29/02, antes da restauração. Ver `backout-pagina2.png` e `backout-janela.png`.
+
+Na correção `c3efd48`, AppNavigation mantém em memória apenas o número da página na sessão iOS. Isso também preserva a página ao alternar seções. A tela reconstruída consulta o servidor de novo. No Mac o estado permanece local. O mesmo teste passou pelo ponto de falha com a despesa de R$ 40 em 29/02 na página 2. A tentativa seguinte de ampliar a janela pelo sistema de coordenadas do app não alterou a largura e a asserção de largura falhou.
+
+Com coordenadas do sistema em `restore.swift`, a janela passou de 1.032 × 1.376 para 375 × 910 pt e voltou a 1.032 × 1.376 pt. O teste passou, reencontrou 29/02 na página 2 nos dois tamanhos e terminou com logout 200. No iPhone, `phonefix.swift` verificou a rotação na página 2, saiu de A e abriu o extrato de B na página 1 sem o lançamento de A. A captura `phonefixout-sessaoB.png` mostra a lista vazia.
+
+Os 517 testes do núcleo passaram novamente. Os builds Release de macOS e simulador iOS genérico passaram com `CODE_SIGNING_ALLOWED=NO`. Os testes de interface usaram cópias Debug com identificadores próprios.
+
+**Limites e reprodução.** O kit local `Dinheiro-B12-195c52f.zip` reúne roteiros, capturas sintéticas e registros HTTP sanitizados. As execuções locais não cobrem um servidor HTTPS de homologação com conta descartável, indisponível nesta rodada. Permanecem pendentes autenticação do proprietário e Keychain em dispositivo físico, VoiceOver falado, percurso pelo botão Sair no Mac e Split View. Não liberar o piloto.
+
 ## B12 · Rodada 11 em 15/12/2026
 
 **Bloqueada para liberação.** Base `c4388b8`, macOS 27.2.1 arm64, Xcode 27.2 (27B52), simuladores iPhone 18 Pro e iPad Pro 13″ M5 com iOS 27.2. O diff de `f2724da` até esta base contém apenas este registro. A rodada 10 documenta os três builds Release e as suítes do Xcode, sem mudança de código desde então. Reexecutei o núcleo via SwiftPM com 517 testes aprovados. Nesta rodada compilei cópias Debug com identificadores próprios e entradas de teste temporárias. O app instalado ficou intacto.
