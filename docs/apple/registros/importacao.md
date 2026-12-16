@@ -79,7 +79,7 @@ Em 16/12/2026, com Xcode 27.3, a cópia de teste do Mac abriu um PDF textual fic
 2. Ao comparar, o [painel](../../../apps/ios/Dinheiro/Views/PDFReconciliationPanel.swift) consulta novamente o histórico. A [validação](../../../apps/ios/Dinheiro/Core/PDFReconciliation.swift) exige um hash de versão com 64 caracteres hexadecimais minúsculos e uma data civil válida em `asOf` (`AAAA-MM-DD`). Mudança de versão, data de referência ou conta, perda de cobertura e resposta inválida impedem a comparação. Trocar de conta exige nova confirmação de origem.
 3. Confira cada linha pela data civil e pelo valor decimal exato com sinal na conta escolhida. Nas transferências, compare o débito integral na origem e o crédito líquido de juros no destino.
 
-**Ensaio no Mac.** Uma cópia instrumentada do app abriu automaticamente um PDF fictício de 37 linhas, com o painel de conciliação intacto. A automação acionou o menu nativo do seletor de conta por código e usou cliques via AppKit. O transporte autenticado simulado em memória recebeu duas requisições GET. O arquivo, o texto e as linhas ficaram no Mac.
+**Mac com transporte simulado.** Uma cópia instrumentada do app abriu automaticamente um PDF fictício de 37 linhas, com o painel de conciliação intacto. A automação acionou o menu nativo do seletor de conta por código e usou cliques via AppKit. O transporte autenticado simulado em memória recebeu duas requisições GET. O arquivo, o texto e as linhas ficaram no Mac.
 
 | Situação no histórico consultado | Resultado | Linhas |
 |---|---|---:|
@@ -90,9 +90,11 @@ Em 16/12/2026, com Xcode 27.3, a cópia de teste do Mac abriu um PDF textual fic
 
 Em cenários separados, a mudança de versão bloqueou o resultado e a reabertura após cancelamento não exibiu dados residuais. Dois PDFs fictícios espelhados permitiram conferir a transferência nos dois sentidos.
 
+**Mac com HTTP real em loopback.** A cópia Debug instrumentada acessou um servidor Express temporário com as rotas compiladas de autenticação e de análise (`analytics`) e PostgreSQL descartável com as migrações aplicadas. O login, as duas consultas `GET /api/analytics/pdf-test-history` e o logout retornaram HTTP 200. A automação selecionou a conta pelo menu nativo e confirmou a origem. Com a base sintética mínima, a interface mostrou 1 candidato único e 36 linhas sem correspondência. Ao expandir o candidato, foi possível conferir o débito de R$ 47,64. Os serviços temporários foram encerrados após o ensaio.
+
 **Verificações da rodada.** Passaram 531 testes no SwiftPM, 600 no Xcode para Mac e 163 na API. A compilação Release foi concluída sem assinatura. A [integração da API](../../../apps/api/src/__tests__/wealthLedger.integration.test.ts) usou PostgreSQL descartável com as migrações aplicadas e verificou o isolamento da rota e a preservação das contas e transações.
 
-**Limites e pendências.** As indicações não comprovam duplicidade nem ausência definitiva. A prévia mantém todas as linhas, sem inventar identificadores de transação ou persistir resultados. Falta ensaiar o Mac de ponta a ponta com um servidor de teste real. Continuam pendentes o vínculo persistente de origem, o tratamento de conflitos e a confirmação de lote com reversão auditável.
+**Limites e pendências.** As indicações não comprovam duplicidade nem ausência definitiva. A prévia mantém todas as linhas, sem inventar identificadores de transação ou persistir resultados. Faltam a homologação por HTTPS, o login manual e a seleção manual do arquivo e da conta. Contas de uso pessoal estão fora do escopo. Continuam pendentes o vínculo persistente de origem, o tratamento de conflitos e a confirmação de lote com reversão auditável.
 
 ## V2-02c · Conferência de recibos no Mac
 
