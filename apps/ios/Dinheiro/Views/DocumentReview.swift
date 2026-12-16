@@ -14,6 +14,7 @@ struct DocumentReview: View {
     private struct Selection: Identifiable { let id: Int }
     @State private var editing: Selection?
     @State private var showRows = true
+    @State private var reconciling = false
 
     var body: some View {
         if preview.pages.indices.contains(index) {
@@ -185,6 +186,15 @@ struct DocumentReview: View {
             }
             Label("Saldos conferidos linha a linha. Prévia local sem gravação.", systemImage: "checkmark.circle")
                 .font(.callout)
+            if repository != nil, review != nil {
+                Button("Conferir com histórico de teste…") { reconciling = true }
+                    .controlSize(.small)
+                    .sheet(isPresented: $reconciling) {
+                        if let repository, let review {
+                            PDFReconciliationPanel(review: review, repository: repository)
+                        }
+                    }
+            }
         }
     }
 
