@@ -1,7 +1,7 @@
 import { weeklyTestHistory } from '../controllers/weeklyHistory.controller.js';
 import { ledgerReport } from '../controllers/wealthLedger.controller.js';
 import { currencyReport, quote, quoteHistory } from "../controllers/displayCurrency.controller.js";
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { AnalyticsController } from '../controllers/analytics.controller.js';
 import { authMiddleware } from '../middleware/auth.js';
 
@@ -11,16 +11,19 @@ const router = Router();
 router.use(authMiddleware);
 router.get('/weekly-test-history', weeklyTestHistory);
 router.get('/wealth-ledger', ledgerReport);
-// Test-only receipt review. Never fall back to the personal ledger.
-router.get("/receipt-test-history", (req, res, next) => {
-  if (process.env.NODE_ENV !== "test" || !req.userId ||
-      req.userId !== process.env.DINHEIRO_RECEIPT_TEST_USER_ID ||
-      !req.user?.email.endsWith("@example.invalid")) {
-    res.sendStatus(403);
-    return;
-  }
-  next();
-}, ledgerReport);
+// Each review requires its own explicit test user, even if another review is enabled.
+function testHistoryAccess(key: 'DINHEIRO_RECEIPT_TEST_USER_ID' | 'DINHEIRO_PDF_TEST_USER_ID'): RequestHandler {
+  return (req, res, next) => {
+    if (process.env.NODE_ENV !== 'test' || !req.userId ||
+        req.userId !== process.env[key] || !req.user?.email.endsWith('@example.invalid')) {
+      res.sendStatus(403);
+      return;
+    }
+    next();
+  };
+}
+router.get('/receipt-test-history', testHistoryAccess('DINHEIRO_RECEIPT_TEST_USER_ID'), ledgerReport);
+router.get('/pdf-test-history', testHistoryAccess('DINHEIRO_PDF_TEST_USER_ID'), ledgerReport);
 router.post('/wealth-ledger/preview', ledgerReport);
 router.get("/ptax", quote);
 router.get(["/ptax/:start", "/ptax/:start/:end"], quoteHistory);

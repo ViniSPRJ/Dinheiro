@@ -1,6 +1,6 @@
 # D08 · Importação segura no Mac e no iPad
 
-**Escopo de teste.** As prévias locais e a importação autenticada V2-02e usam dados fictícios. O envio de linhas para o servidor é opcional. Dados reais permanecem sujeitos ao [PRD](../PRD.md) e ao [contrato de escrita](escrita.md).
+**Escopo de teste.** Use dados fictícios nas prévias e nos ensaios autenticados. V2-02e permite enviar linhas de tabelas ao servidor. Na conciliação V2-02i, o PDF e as linhas ficam no Mac. Dados reais permanecem sujeitos ao [PRD](../PRD.md) e ao [contrato de escrita](escrita.md).
 
 ## Capacidades verificadas no código
 
@@ -67,9 +67,34 @@ Em 16/12/2026, com Xcode 27.3, a cópia de teste do Mac abriu um PDF textual fic
 
 1. Abra um PDF textual reconhecido, escolha **Revisar** e compare a linha com o original. Edite a data civil no período, respeitando as linhas vizinhas, e a descrição em uma linha de até 200 caracteres. Um erro preserva a prévia anterior. Cancelar descarta a edição em curso.
 2. Aplique a mudança e troque de página. A [revisão](../../../apps/ios/Dinheiro/Core/SantanderReview.swift) mantém a página, o valor assinado e o saldo originais. A contagem de coincidências inclui todas as linhas com a mesma data e valor assinado, mesmo em páginas diferentes. Revise cada uma. Nenhuma é excluída.
-3. Restaure a linha se a ordem permitir ou desfaça todas as edições. Fechar a prévia ou abrir outro documento descarta a revisão. O índice da linha só vale nesta prévia. Faltam vínculo de conta e origem, comparação com histórico e confirmação de lote para PDFs.
+3. Restaure a linha se a ordem permitir ou desfaça todas as edições. Fechar a prévia ou abrir outro documento descarta a revisão. O índice da linha só vale nesta prévia. A comparação com o histórico de teste é uma etapa separada (V2-02i).
 
 [Testes sintéticos](../../../apps/ios/Tests/SantanderReviewTests.swift) cobrem edições inválidas, mudança de coincidências, preservação dos saldos e restauração.
+
+## V2-02i · Conciliação do PDF com histórico de teste
+
+**Implementado somente para teste.** Use uma base isolada e um extrato Santander textual fictício em BRL. O Mac consulta apenas `GET /api/analytics/pdf-test-history`. A [rota](../../../apps/api/src/routes/analytics.routes.ts) exige `NODE_ENV=test`, sessão autenticada, titular indicado em `DINHEIRO_PDF_TEST_USER_ID` e e-mail terminado em `@example.invalid`. A autorização para recibos é independente. Em caso de recusa ou erro, o Mac interrompe a conferência sem recorrer a outra rota ou ao histórico pessoal.
+
+1. Revise a data e a descrição de uma linha em V2-02h. Consulte o histórico de teste e escolha explicitamente uma conta corrente (`CHECKING`) em BRL. Confirme que a conta corresponde à origem do extrato. O app não comprova a titularidade do PDF.
+2. Ao comparar, o [painel](../../../apps/ios/Dinheiro/Views/PDFReconciliationPanel.swift) consulta novamente o histórico. A [validação](../../../apps/ios/Dinheiro/Core/PDFReconciliation.swift) exige um hash de versão com 64 caracteres hexadecimais minúsculos e uma data civil válida em `asOf` (`AAAA-MM-DD`). Mudança de versão, data de referência ou conta, perda de cobertura e resposta inválida impedem a comparação. Trocar de conta exige nova confirmação de origem.
+3. Confira cada linha pela data civil e pelo valor decimal exato com sinal na conta escolhida. Nas transferências, compare o débito integral na origem e o crédito líquido de juros no destino.
+
+**Mac com transporte simulado.** Uma cópia instrumentada do app abriu automaticamente um PDF fictício de 37 linhas, com o painel de conciliação intacto. A automação acionou o menu nativo do seletor de conta por código e usou cliques via AppKit. O transporte autenticado simulado em memória recebeu duas requisições GET. O arquivo, o texto e as linhas ficaram no Mac.
+
+| Situação no histórico consultado | Resultado | Linhas |
+|---|---|---:|
+| Um movimento exclusivo para a linha e descrição coincidente | Candidato único | 1 |
+| Um movimento exclusivo para a linha e descrição divergente | Descrição diferente | 1 |
+| Vários movimentos possíveis ou mais de uma linha disputando o mesmo movimento | Ambígua | 1 |
+| Nenhum movimento com a mesma data e valor assinado na conta escolhida | Sem correspondência no histórico consultado | 34 |
+
+Em cenários separados, a mudança de versão bloqueou o resultado e a reabertura após cancelamento não exibiu dados residuais. Dois PDFs fictícios espelhados permitiram conferir a transferência nos dois sentidos.
+
+**Mac com HTTP real em loopback.** A cópia Debug instrumentada acessou um servidor Express temporário com as rotas compiladas de autenticação e de análise (`analytics`) e PostgreSQL descartável com as migrações aplicadas. O login, as duas consultas `GET /api/analytics/pdf-test-history` e o logout retornaram HTTP 200. A automação selecionou a conta pelo menu nativo e confirmou a origem. Com a base sintética mínima, a interface mostrou 1 candidato único e 36 linhas sem correspondência. Ao expandir o candidato, foi possível conferir o débito de R$ 47,64. Os serviços temporários foram encerrados após o ensaio.
+
+**Verificações da rodada.** Passaram 531 testes no SwiftPM, 600 no Xcode para Mac e 163 na API. A compilação Release foi concluída sem assinatura. A [integração da API](../../../apps/api/src/__tests__/wealthLedger.integration.test.ts) usou PostgreSQL descartável com as migrações aplicadas e verificou o isolamento da rota e a preservação das contas e transações.
+
+**Limites e pendências.** As indicações não comprovam duplicidade nem ausência definitiva. A prévia mantém todas as linhas, sem inventar identificadores de transação ou persistir resultados. Faltam a homologação por HTTPS, o login manual e a seleção manual do arquivo e da conta. Contas de uso pessoal estão fora do escopo. Continuam pendentes o vínculo persistente de origem, o tratamento de conflitos e a confirmação de lote com reversão auditável.
 
 ## V2-02c · Conferência de recibos no Mac
 

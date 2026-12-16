@@ -66,6 +66,27 @@ it.skipIf(process.env.DINHEIRO_FX_DISPOSABLE_DB !== 'true')('serves an isolated 
       expect.objectContaining({ currency: 'USD', opening: '25.00', closing: '25.00' }),
     ]));
 
+    const syntheticRows = async () => {
+      const where = { userId: { in: [user.id, other.id] } };
+      return {
+        accounts: await prisma.account.findMany({ where, orderBy: { id: 'asc' } }),
+        transactions: await prisma.transaction.findMany({ where, orderBy: { id: 'asc' } }),
+      };
+    };
+    const beforePDF = await syntheticRows();
+    try {
+      vi.stubEnv('DINHEIRO_PDF_TEST_USER_ID', user.id);
+      const pdf = await request.get('/analytics/pdf-test-history').set('Authorization', token);
+      expect(pdf.status).toBe(200);
+      expect(pdf.body.data.accounts.map((a: { id: string }) => a.id).sort())
+        .toEqual([brl.id, usd.id, card.id, hidden.id].sort());
+      expect(pdf.body.data.entries.map((e: { id: string }) => e.id).sort())
+        .toEqual([debit.id, credit.id].sort());
+      expect(await syntheticRows()).toEqual(beforePDF);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+
     const beforeCounts = {
       accounts: await prisma.account.count({ where: { userId: user.id } }),
       transactions: await prisma.transaction.count({ where: { userId: user.id } }),
