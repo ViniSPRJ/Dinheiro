@@ -1,20 +1,38 @@
 #if os(macOS)
 import Foundation
 import CryptoKit
+import PDFKit
 
 /// Only an open descriptor crosses into the short-lived reader. No path, session or credentials.
 enum LocalStatement: Codable, Sendable {
     case table(String, String)
-    struct Document: Codable, Sendable {
+    struct Page: Codable, Sendable {
         let text: String
         let png: Data
         let ocr: Bool
+    }
+    struct Document: Codable, Sendable {
+        let pages: [Page]
         let isReceiptFixture: Bool
+        let statement: SantanderStatement?
+
+        init(pages: [Page], isReceiptFixture: Bool) {
+            self.pages = pages
+            self.isReceiptFixture = pages.count == 1 && isReceiptFixture
+            self.statement = pages.contains(where: { $0.ocr }) ? nil : SantanderStatement.parse(pages.map { $0.text })
+        }
+
+        // A conferência de recibos trabalha com uma única página.
+        var text: String { pages.first?.text ?? "" }
+        var png: Data { pages.first?.png ?? Data() }
+        var ocr: Bool { pages.contains(where: { $0.ocr }) }
     }
     case document(Document)
     case failure(String)
 
     private static let flag = "--dinheiro-read-preview"
+    static let maxPDFPages = 12
+    private static let maxPreviewBytes = 24 * 1024 * 1024
     private static func limit(_ ext: String) -> Int {
         ["csv", "ofx"].contains(ext) ? 262144 : 5 * 1024 * 1024
     }
@@ -31,12 +49,15 @@ enum LocalStatement: Codable, Sendable {
         } catch let error as DocumentRasterError {
             switch error {
             case .encryptedPDF: result = .failure("PDF protegido. Escolha uma cópia sem senha.")
-            case .multiplePages: result = .failure("Selecione uma única página ou imagem.")
+            case .multiplePages: result = .failure("Selecione uma imagem estática.")
+            case .previewTooLarge: result = .failure("As imagens da prévia excedem 24 MiB. Divida o PDF em arquivos menores.")
             case .photoTooLarge, .extremeDimensions: result = .failure("As dimensões do documento excedem os limites.")
             default: result = .failure("Não foi possível gerar a imagem. Confira o arquivo e a extensão.")
             }
         } catch let error as StatementOFX.Problem {
             result = .failure(error.localizedDescription)
+        } catch DocumentTextError.tooManyPages {
+            result = .failure("O PDF excede o limite de \(maxPDFPages) páginas.")
         } catch let error as DocumentTextError {
             result = .failure(error.localizedDescription)
         } catch {
@@ -113,7 +134,11 @@ enum LocalStatement: Codable, Sendable {
         let ext = url.pathExtension.lowercased()
         let info = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
         guard url.isFileURL, info.isRegularFile == true, info.isSymbolicLink != true,
-              let size = info.fileSize, size > 0, size <= limit(ext) else { throw StatementCSV.Problem.size }
+              let size = info.fileSize, size > 0 else { throw StatementCSV.Problem.size }
+        guard size <= limit(ext) else {
+            if ["pdf", "png", "jpg", "jpeg"].contains(ext) { throw DocumentTextError.fileTooLarge }
+            throw StatementCSV.Problem.size
+        }
         let file = try FileHandle(forReadingFrom: url)
         defer { try? file.close() }
         guard let executable = Bundle.main.executableURL else { throw StatementCSV.Problem.unsupportedFormat }
@@ -144,7 +169,7 @@ enum LocalStatement: Codable, Sendable {
         return try JSONDecoder().decode(LocalStatement.self, from: data)
     }
 
-    private static func parse(_ data: Data, ext: String) throws -> LocalStatement {
+    static func parse(_ data: Data, ext: String) throws -> LocalStatement {
         switch ext {
         case "csv", "ofx":
             guard let raw = String(data: data, encoding: .utf8), !raw.utf8.contains(0) else {
@@ -158,23 +183,58 @@ enum LocalStatement: Codable, Sendable {
             let last = Array("ABCDEFGHIJKL")[width - 1]
             return .table(csv, "XLSX · aba única · A1:\(last)\(rows.count)")
         case "pdf", "png", "jpg", "jpeg":
-            let fixture = ext == "pdf" && SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() ==
-                "09778796f95d171e23afbd625d3928b4783db54a40042b105a64efeee03fd639"
-            let png = try DocumentRaster.png(data, extension: ext)
-            if ext == "pdf" {
-                do {
-                    let text = try DocumentText.extract(data, extension: ext)
-                    return .document(Document(text: text, png: png, ocr: false, isReceiptFixture: fixture))
-                } catch DocumentTextError.scannedPDFWithoutText {
-                    // Only an image-only page falls back to local OCR.
-                }
-            }
-            let text = try DocumentText.extract(png, extension: "png",
-                limits: .init(maxBytes: 16 * 1024 * 1024, maxPixels: 1800 * 1800,
-                              maxSeconds: 45, maxCharacters: 50_000))
-            return .document(Document(text: text, png: png, ocr: true, isReceiptFixture: fixture))
+            return .document(try preview(data, ext: ext))
         default: throw StatementCSV.Problem.unsupportedFormat
         }
+    }
+
+    private static func preview(_ data: Data, ext: String) throws -> Document {
+        let limits = DocumentText.Limits.standard
+        guard data.count <= limits.maxBytes else { throw DocumentTextError.fileTooLarge }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(limits.maxSeconds))
+        let pdf = ext == "pdf" ? try DocumentRaster.openPDF(data) : nil
+        let count = pdf?.pageCount ?? 1
+        guard count <= maxPDFPages else { throw DocumentTextError.tooManyPages }
+
+        // O orçamento é único para todas as páginas. Nunca devolva uma prévia parcial.
+        var pages: [Page] = []
+        var remainingBytes = maxPreviewBytes
+        var remainingCharacters = limits.maxCharacters
+        var remainingTextBytes = 200_000
+        for index in 0..<count {
+            guard ContinuousClock.now < deadline else { throw DocumentTextError.timeLimitExceeded }
+            let page = try autoreleasepool { () throws -> Page in
+                let png: Data
+                let nativeText: String
+                if let pdf {
+                    guard let source = pdf.page(at: index) else { throw DocumentRasterError.undecodableDocument }
+                    png = try DocumentRaster.rasterizePDF(source)
+                    nativeText = (source.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                } else {
+                    png = try DocumentRaster.png(data, extension: ext)
+                    nativeText = ""
+                }
+                guard png.count <= remainingBytes else { throw DocumentRasterError.previewTooLarge }
+                guard ContinuousClock.now < deadline else { throw DocumentTextError.timeLimitExceeded }
+                if !nativeText.isEmpty { return Page(text: nativeText, png: png, ocr: false) }
+                let text = try DocumentText.extract(png, extension: "png",
+                    limits: .init(maxBytes: 16 * 1024 * 1024,
+                                  maxPixels: DocumentRaster.maxSide * DocumentRaster.maxSide,
+                                  maxSeconds: limits.maxSeconds, maxCharacters: remainingCharacters))
+                return Page(text: text, png: png, ocr: true)
+            }
+            remainingCharacters -= page.text.count
+            remainingTextBytes -= page.text.utf8.count
+            guard remainingCharacters >= 0, remainingTextBytes >= 0 else { throw DocumentTextError.textTooLong }
+            guard ContinuousClock.now < deadline else { throw DocumentTextError.timeLimitExceeded }
+            remainingBytes -= page.png.count
+            pages.append(page)
+        }
+        let fixture = pdf != nil && count == 1 && SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() ==
+            "09778796f95d171e23afbd625d3928b4783db54a40042b105a64efeee03fd639"
+        let result = Document(pages: pages, isReceiptFixture: fixture)
+        guard ContinuousClock.now < deadline else { throw DocumentTextError.timeLimitExceeded }
+        return result
     }
 }
 #endif
