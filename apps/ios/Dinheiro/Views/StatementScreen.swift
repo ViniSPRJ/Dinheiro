@@ -1,5 +1,9 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    @Entry var statementPage: Binding<Int>? = nil
+}
+
 /// Extrato paginado. A consulta de cada página é injetada. Mudar de página ou tentar de novo
 /// cancela a consulta anterior. Só a resposta da página pedida é exibida.
 struct StatementScreen: View {
@@ -10,7 +14,15 @@ struct StatementScreen: View {
 
     @State private var state = StatementPageState()
     @State private var currencies: [String: String] = [:]
-    @State private var requested = 1
+    @Environment(\.statementPage) private var navigationPage
+    @State private var localPage = 1
+    private var requested: Int {
+        get { navigationPage?.wrappedValue ?? localPage }
+        nonmutating set {
+            if let navigationPage { navigationPage.wrappedValue = newValue }
+            else { localPage = newValue }
+        }
+    }
     @State private var attempt = 0
     @State private var phase: Phase = .loading
 
