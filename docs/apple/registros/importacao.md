@@ -1,6 +1,6 @@
 # D08 · Importação segura no Mac e no iPad
 
-**Escopo de teste.** Use dados fictícios nas prévias e nos ensaios autenticados. V2-02e permite enviar linhas de tabelas ao servidor. Na conciliação V2-02i, o PDF e as linhas ficam no Mac. Dados reais permanecem sujeitos ao [PRD](../PRD.md) e ao [contrato de escrita](escrita.md).
+**Escopo de teste.** Use dados fictícios nas prévias e nos ensaios autenticados. V2-02e permite enviar linhas de tabelas ao servidor. Em V2-02i e V2-02j, o PDF, as linhas e as decisões ficam no Mac. Dados reais permanecem sujeitos ao [PRD](../PRD.md) e ao [contrato de escrita](escrita.md).
 
 ## Capacidades verificadas no código
 
@@ -95,6 +95,22 @@ Em cenários separados, a mudança de versão bloqueou o resultado e a reabertur
 **Verificações da rodada.** Passaram 531 testes no SwiftPM, 600 no Xcode para Mac e 163 na API. A compilação Release foi concluída sem assinatura. A [integração da API](../../../apps/api/src/__tests__/wealthLedger.integration.test.ts) usou PostgreSQL descartável com as migrações aplicadas e verificou o isolamento da rota e a preservação das contas e transações.
 
 **Limites e pendências.** As indicações não comprovam duplicidade nem ausência definitiva. A prévia mantém todas as linhas, sem inventar identificadores de transação ou persistir resultados. Faltam a homologação por HTTPS, o login manual e a seleção manual do arquivo e da conta. Contas de uso pessoal estão fora do escopo. Continuam pendentes o vínculo persistente de origem, o tratamento de conflitos e a confirmação de lote com reversão auditável.
+
+## V2-02j · Decisões manuais do PDF
+
+**Roteiro de aceite pendente.** Use a comparação de V2-02i com dados sintéticos. Prepare uma linha com seis candidatos e duas linhas em páginas diferentes do PDF que disputem o mesmo lançamento. Confira as [regras de decisão](../../../apps/ios/Dinheiro/Core/PDFDecisions.swift), os [casos de teste](../../../apps/ios/Tests/PDFDecisionsTests.swift) e o [painel no Mac](../../../apps/ios/Dinheiro/Views/PDFReconciliationPanel.swift).
+
+1. Ao abrir o resultado, confira que todas as linhas estão pendentes, inclusive a que tem candidato único e descrição idêntica. A soma de pendentes, vinculadas e sem vínculo deve permanecer igual ao total de linhas após cada ação.
+2. Escolha um dos candidatos de uma linha ambígua. Em outra linha, selecione o candidato com descrição diferente. Verifique se cada linha mostra a escolha feita.
+3. Até cinco candidatos por linha, confira que todos aparecem sem paginação. Na linha com seis, confira **Candidatos 1 a 5 de 6**. Clique em **Próximos**, escolha o sexto candidato e volte com **Anteriores**. A linha deve continuar **vinculada ao candidato 6 de 6**, sem alteração nas contagens ao voltar.
+4. Vincule o lançamento disputado à primeira linha e tente escolhê-lo na segunda. A primeira deve manter o vínculo e a segunda deve continuar pendente. Desfaça apenas a primeira decisão e confira que a segunda linha pode usar o lançamento liberado. As demais escolhas devem permanecer intactas.
+5. Marque uma linha com candidatos e outra sem candidatos como **sem vínculo**. Ambas devem sair das pendências. Essa escolha não confirma que a transação seja nova nem autoriza sua inclusão.
+6. Desfaça todas as decisões. Confira que todas as linhas voltam a ficar pendentes e os candidatos ficam disponíveis novamente.
+7. Role a lista até o fim e confira que **Fechar** permanece fixo no rodapé. Faça novas escolhas antes de cada cenário de descarte. Repita a comparação, troque de conta, use **Fechar** e reabra o painel ou feche e reabra a prévia. Nenhuma escolha anterior deve reaparecer no próximo resultado.
+
+As decisões valem apenas na memória da comparação atual. Confira que decidir e desfazer não enviam dados ao servidor nem alteram o histórico. Mesmo com zero pendências, não há persistência de vínculos, criação de lançamentos ou confirmação de lote.
+
+**Verificações de V2-02j.** Passaram 540 testes no SwiftPM e 609 no Xcode para Mac. A compilação Release foi concluída sem assinatura. O aceite interativo continua pendente, com resultados a registrar separadamente no PR.
 
 ## V2-02c · Conferência de recibos no Mac
 
