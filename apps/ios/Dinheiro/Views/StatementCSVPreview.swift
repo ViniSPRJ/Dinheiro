@@ -160,11 +160,12 @@ struct StatementCSVPreview: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Prévia de documentos e planilhas")
                 .font(.headline)
-            Text(repository == nil ? "Prévia local com dados fictícios. Nenhum lançamento será criado."
+            Text(document != nil ? "Confira o original antes de usar os valores. Nenhum lançamento será criado."
+                 : repository == nil ? "Prévia local com dados fictícios. Nenhum lançamento será criado."
                  : "Use uma conta de teste. A conciliação envia as linhas após revisão e só grava com sua confirmação.")
                 .font(.footnote.weight(.semibold))
                 .foregroundColor(.warning)
-            Text("CSV e OFX XML até 256 KiB. XLSX com uma aba, PDF de uma página, PNG ou JPEG até 5 MiB. Mapeie 3 a 12 colunas de uma conta. A em BRL ou C em USD.")
+            Text("CSV e OFX XML até 256 KiB. XLSX com uma aba, PDF de até 12 páginas, PNG ou JPEG até 5 MiB. Mapeie 3 a 12 colunas de uma conta. A em BRL ou C em USD.")
                 .font(.caption)
                 .foregroundColor(.muted)
         }
@@ -206,7 +207,7 @@ struct StatementCSVPreview: View {
                 review()
             }
             Spacer()
-            if repository != nil, !bundledExample, let bank, bank.currency != nil, reference == nil {
+            if document == nil, repository != nil, !bundledExample, let bank, bank.currency != nil, reference == nil {
                 Button("Conciliar com histórico…") { importing = true }
                     .disabled(reading != nil)
             }

@@ -12,12 +12,13 @@ enum DocumentRasterError: Error, Equatable {
     case multiplePages
     case extremeDimensions
     case photoTooLarge
+    case previewTooLarge
     case undecodableImage
     case renderFailed
     case encodeFailed
 }
 
-/// Gera uma miniatura PNG sem metadados de um PDF de 1 página ou de uma foto PNG/JPEG.
+/// Gera uma miniatura PNG sem metadados por página de PDF ou foto PNG/JPEG.
 ///
 /// Destinada ao subprocesso leitor, que deve chamar esta função somente depois de validar a origem.
 /// Não faz rede, não grava arquivos e não cria lançamentos.
@@ -41,13 +42,14 @@ enum DocumentRaster {
 
     static func png(_ data: Data, extension ext: String) throws -> Data {
         let format = try format(forExtension: ext)
-        guard hasSignature(data, format) else {
-            throw DocumentRasterError.signatureMismatch
-        }
         switch format {
         case .pdf:
-            return try rasterizePDF(data)
+            let document = try openPDF(data)
+            guard document.pageCount == 1 else { throw DocumentRasterError.multiplePages }
+            guard let page = document.page(at: 0) else { throw DocumentRasterError.undecodableDocument }
+            return try rasterizePDF(page)
         case .png, .jpeg:
+            guard hasSignature(data, format) else { throw DocumentRasterError.signatureMismatch }
             return try rasterizePhoto(data)
         }
     }
@@ -84,7 +86,8 @@ enum DocumentRaster {
 
     // MARK: - PDF
 
-    private static func rasterizePDF(_ data: Data) throws -> Data {
+    static func openPDF(_ data: Data) throws -> PDFDocument {
+        guard hasSignature(data, .pdf) else { throw DocumentRasterError.signatureMismatch }
         guard let document = PDFDocument(data: data) else {
             throw DocumentRasterError.undecodableDocument
         }
@@ -92,18 +95,11 @@ enum DocumentRaster {
         guard !document.isEncrypted, !document.isLocked else {
             throw DocumentRasterError.encryptedPDF
         }
-        switch document.pageCount {
-        case 0:
-            throw DocumentRasterError.undecodableDocument
-        case 1:
-            break
-        default:
-            throw DocumentRasterError.multiplePages
-        }
-        guard let page = document.page(at: 0) else {
-            throw DocumentRasterError.undecodableDocument
-        }
+        guard document.pageCount > 0 else { throw DocumentRasterError.undecodableDocument }
+        return document
+    }
 
+    static func rasterizePDF(_ page: PDFPage) throws -> Data {
         // Rotação de 90 ou 270 graus troca largura e altura exibidas.
         let box = page.bounds(for: .mediaBox)
         let turned = page.rotation % 180 != 0
