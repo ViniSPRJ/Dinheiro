@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../utils/prisma.js';
 import { NotFoundError, BadRequestError, ConflictError } from '../middleware/errorHandler.js';
 import { Prisma, Transaction } from '@prisma/client';
+import { mutableTransaction, pdfPrefix } from '../services/pdfTestImport.js';
 import { receiptService } from '../services/receiptService.js';
 
 const createTransactionSchema = z.object({
@@ -38,6 +39,38 @@ type BalanceContext = Pick<Transaction, 'type' | 'accountId' | 'transferFromId' 
   // both helpers coerce via Number(context.amount).
   amount: Prisma.Decimal | number;
 };
+
+// Lock both sides of a transfer and any previous accounts in one stable
+// order. Check the final signed amount after any competing import commits.
+async function checkBankCollision(
+  tx: Prisma.TransactionClient, userId: string,
+  movement: { type: Transaction['type']; date: Date; amount: number;
+    accountId?: string | null; transferFromId?: string | null; transferToId?: string | null },
+  previous?: Transaction,
+) {
+  const targets = movement.type === 'TRANSFER'
+    ? [{ id: movement.transferFromId!, type: 'EXPENSE' as const }, { id: movement.transferToId!, type: 'INCOME' as const }]
+    : movement.accountId ? [{ id: movement.accountId, type: movement.type }] : [];
+  const ids = new Set(targets.map(target => target.id));
+  if (previous) {
+    for (const id of [previous.accountId, previous.transferFromId, previous.transferToId]) {
+      if (id) ids.add(id);
+    }
+  }
+  for (const id of [...ids].sort((a, b) => a.localeCompare(b))) {
+    const [account] = await tx.$queryRaw<{ deletedAt: Date | null }[]>`SELECT "deletedAt" FROM "Account"
+      WHERE id = ${id} AND "userId" = ${userId} FOR UPDATE`;
+    const target = targets.find(t => t.id === id);
+    if (!account || (target && account.deletedAt)) throw new NotFoundError();
+    if (!target) continue;
+    const imported = await tx.transaction.findFirst({ where: {
+      userId, accountId: id, type: target.type, deletedAt: null,
+      date: movement.date, amount: new Prisma.Decimal(movement.amount).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP),
+      externalId: { startsWith: previous ? pdfPrefix : 'bank:' },
+    }, select: { id: true } });
+    if (imported) throw new ConflictError('Movimento já importado. Confira o histórico.');
+  }
+}
 
 const applyBalanceEffect = async (
   tx: Prisma.TransactionClient,
@@ -197,21 +230,7 @@ export class TransactionController {
 
       // Create transaction
       const transaction = await prisma.$transaction(async (tx) => {
-        // Same lock order as bank confirmation. A concurrent import may have
-        // already posted the movement while this manual entry was waiting.
-        const targets = data.type === 'TRANSFER'
-          ? [{ id: data.transferFromId!, type: 'EXPENSE' as const }, { id: data.transferToId!, type: 'INCOME' as const }]
-          : data.accountId ? [{ id: data.accountId, type: data.type }] : [];
-        for (const target of targets.sort((a, b) => a.id.localeCompare(b.id))) {
-          const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Account"
-            WHERE id = ${target.id} AND "userId" = ${userId} AND "deletedAt" IS NULL FOR UPDATE`;
-          if (!locked.length) throw new NotFoundError();
-          const imported = await tx.transaction.findFirst({ where: {
-            userId, accountId: target.id, type: target.type, deletedAt: null,
-            date: data.date, amount: data.amount, externalId: { startsWith: 'bank:' },
-          } });
-          if (imported) throw new ConflictError('Movimento já importado. Confira o histórico.');
-        }
+        await checkBankCollision(tx, userId, data);
         const created = await tx.transaction.create({
           data: {
             userId,
@@ -307,7 +326,7 @@ export class TransactionController {
 
       // Get existing transaction
       const existing = await prisma.transaction.findFirst({
-        where: { id, userId, deletedAt: null },
+        where: { id, userId, ...mutableTransaction },
       });
 
       if (!existing) {
@@ -330,12 +349,16 @@ export class TransactionController {
       }
 
       const transaction = await prisma.$transaction(async (tx) => {
+        await checkBankCollision(tx, userId, {
+          type: targetType, amount: targetAmount, date: data.date ?? existing.date,
+          accountId: targetAccountId, transferFromId: targetTransferFromId, transferToId: targetTransferToId,
+        }, existing);
         // Always reverse previous balance impact before applying updates
         await reverseBalanceEffect(tx, existing);
 
         // Update transaction
         const updated = await tx.transaction.update({
-          where: { id },
+          where: { id, userId, updatedAt: existing.updatedAt, ...mutableTransaction },
           data: {
             description: data.description ?? existing.description,
             date: data.date ?? existing.date,
@@ -395,7 +418,7 @@ export class TransactionController {
       await prisma.$transaction(async (tx) => {
         // Soft delete
         await tx.transaction.update({
-          where: { id },
+          where: { id, userId, ...mutableTransaction },
           data: { deletedAt: new Date() },
         });
 
@@ -496,7 +519,7 @@ export class TransactionController {
       await prisma.$transaction(async (tx) => {
         for (const txToDelete of transactions) {
           await tx.transaction.update({
-            where: { id: txToDelete.id },
+            where: { id: txToDelete.id, userId, ...mutableTransaction },
             data: { deletedAt },
           });
           await reverseBalanceEffect(tx, txToDelete);

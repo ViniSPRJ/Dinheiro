@@ -787,6 +787,9 @@ model PortfolioReviewBudget {
 }
 
 model BankImport {
+  pdfTest      Boolean   @default(false)
+  importedHash String?
+  reversedAt   DateTime?
   confirmed   Boolean  @default(true)
   batchId     String   @id
   userId      String
