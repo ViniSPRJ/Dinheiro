@@ -94,11 +94,11 @@ Em cenários separados, a mudança de versão bloqueou o resultado e a reabertur
 
 **Verificações da rodada.** Passaram 531 testes no SwiftPM, 600 no Xcode para Mac e 163 na API. A compilação Release foi concluída sem assinatura. A [integração da API](../../../apps/api/src/__tests__/wealthLedger.integration.test.ts) usou PostgreSQL descartável com as migrações aplicadas e verificou o isolamento da rota e a preservação das contas e transações.
 
-**Limites e pendências.** As indicações não comprovam duplicidade nem ausência definitiva. A prévia mantém todas as linhas, sem inventar identificadores de transação ou persistir resultados. Faltam a homologação por HTTPS, o login manual e a seleção manual do arquivo e da conta. Contas de uso pessoal estão fora do escopo. Continuam pendentes o vínculo persistente de origem, o tratamento de conflitos e a confirmação de lote com reversão auditável.
+**Limites e pendências.** As indicações não comprovam duplicidade nem ausência definitiva. A prévia mantém todas as linhas, sem inventar identificadores de transação ou persistir resultados. Faltam a homologação por HTTPS, o login manual e a seleção manual do arquivo e da conta. Contas de uso pessoal estão fora do escopo. A confirmação consentida de lote e a reversão auditável são especificadas em V2-02k; homologação e expansão além do perfil de teste permanecem pendentes.
 
 ## V2-02j · Decisões manuais do PDF
 
-**Roteiro de aceite pendente.** Use a comparação de V2-02i com dados sintéticos. Prepare uma linha com seis candidatos e duas linhas em páginas diferentes do PDF que disputem o mesmo lançamento. Confira as [regras de decisão](../../../apps/ios/Dinheiro/Core/PDFDecisions.swift), os [casos de teste](../../../apps/ios/Tests/PDFDecisionsTests.swift) e o [painel no Mac](../../../apps/ios/Dinheiro/Views/PDFReconciliationPanel.swift).
+**Roteiro de aceite verificado no Mac com dados sintéticos para PR #29 (`6dabac7`).** Use a comparação de V2-02i com dados sintéticos. Prepare uma linha com seis candidatos e duas linhas em páginas diferentes do PDF que disputem o mesmo lançamento. Confira as [regras de decisão](../../../apps/ios/Dinheiro/Core/PDFDecisions.swift), os [casos de teste](../../../apps/ios/Tests/PDFDecisionsTests.swift) e o [painel no Mac](../../../apps/ios/Dinheiro/Views/PDFReconciliationPanel.swift).
 
 1. Ao abrir o resultado, confira que todas as linhas estão pendentes, inclusive a que tem candidato único e descrição idêntica. A soma de pendentes, vinculadas e sem vínculo deve permanecer igual ao total de linhas após cada ação.
 2. Escolha um dos candidatos de uma linha ambígua. Em outra linha, selecione o candidato com descrição diferente. Verifique se cada linha mostra a escolha feita.
@@ -110,7 +110,34 @@ Em cenários separados, a mudança de versão bloqueou o resultado e a reabertur
 
 As decisões valem apenas na memória da comparação atual. Confira que decidir e desfazer não enviam dados ao servidor nem alteram o histórico. Mesmo com zero pendências, não há persistência de vínculos, criação de lançamentos ou confirmação de lote.
 
-**Verificações de V2-02j.** Passaram 540 testes no SwiftPM e 609 no Xcode para Mac. A compilação Release foi concluída sem assinatura. O aceite interativo continua pendente, com resultados a registrar separadamente no PR.
+**Verificações de V2-02j.** Passaram 540 testes no SwiftPM e 609 no Xcode para Mac. A compilação Release foi concluída sem assinatura. No Mac com dados sintéticos, foi verificada a seleção **6 de 6**, a ação de desfazer e o bloqueio de reutilização do mesmo lançamento por outra linha. Esse resultado é do aceite de PR #29 (`6dabac7`); não é homologação HTTPS nem evidência de uso de dados reais.
+
+## V2-02k · Confirmação de lote PDF no perfil de teste
+
+**Contrato de construção do lote.** O núcleo expõe `PDFImport.make(review:decisions:ledger:accountID:sourceIDs:) throws -> BankImportDraft`. A comparação deve ser refeita no momento da construção. Exigir `coverageReady == true`, ledger válido e conta corrente (`CHECKING`) em BRL. `sourceIDs` é a seleção explícita: aceitar de 1 a 200 chaves válidas de revisão; a função ordena as chaves do dicionário por índice no documento. Cada linha selecionada precisa estar simultaneamente como `.distinct` e `.noMatch` no resultado refeito, sem coincidência interna em `review.possibleDuplicates`. As linhas não selecionadas ficam de fora e o lote deve ser apresentado como parcial; nenhuma seleção ou identidade é inferida.
+
+Para cada linha incluída, exigir data civil válida não posterior a `asOf`, valor não zero validado como `Decimal` exato em string assinada com ponto, duas casas decimais e até 12 dígitos inteiros, e descrição válida segundo `bankImport.controller`. Cada ID de origem deve ser fornecido explicitamente, ser único e obedecer a `[a-zA-Z0-9_.:-]{1,100}`. Erro de entrada ou divergência resulta em `APIError.invalidResponse`. O rascunho leva `source = "santander-pdf-test"` e `pdfVersion` igual a `ledger.version`; a versão é metadado de revisão, não prova de identidade do documento.
+
+**Fluxo e limites.** Antes de qualquer requisição de escrita, apresentar consentimento local específico para enviar as linhas selecionadas ao perfil de teste. Depois da resposta, mostrar a prévia final com conta, versão, quantidade, linhas e indicação de lote parcial; exigir segundo consentimento explícito para confirmar. Persistir apenas no perfil descartável/autorizado de teste. Se a confirmação sofrer timeout, consultar o estado pelo identificador idempotente do pedido e mostrar o resultado conhecido; não repetir às cegas. O payload do recibo da API omite versão e IDs de origem. Enquanto o recibo estiver aberto, a interface apresenta versão e IDs a partir do rascunho local, distinguindo IDs de origem do extrato dos IDs internos de transação. A API guarda hash do pedido junto com versão e identificação. A reversão auditável é atômica para o lote inteiro, só pode ser iniciada na tela do recibo enquanto ela estiver aberta e recusa a operação completa se qualquer linha criada não estiver intacta.
+
+### Roteiro de aceite V2-02k
+
+Executar com PDF e ledger sintéticos e perfil/base de teste descartáveis. O PDF permanece no Mac; enviar apenas as linhas consentidas, nunca o arquivo bruto. Não usar conta pessoal nem alegar homologação.
+
+1. Antes do primeiro consentimento, inspecionar a prévia local: nenhum tráfego de escrita deve ocorrer. Cancelar e sair descartam decisões e rascunho temporário.
+2. Consentir o envio ao perfil de teste. Confirmar que a prévia contém somente as chaves escolhidas, na ordem do documento, identifica o lote parcial e aguarda o segundo consentimento. Cancelar nessa tela não grava lançamentos.
+3. Testar limites: nenhuma seleção, 201 seleções, índice ausente/fora de faixa, ID ausente, duplicado, inferido ou fora do padrão; confirmar `APIError.invalidResponse` e ausência de gravação. Fornecer as chaves fora de ordem e confirmar que o construtor ordena os índices pelo documento.
+4. Para linhas selecionadas, testar cada bloqueio: cobertura não pronta, conta que não seja corrente ou BRL, ledger inválido, estado que não seja `.distinct` e `.noMatch`, coincidência em `possibleDuplicates`, data posterior a `asOf`, valor zero, string decimal com forma inválida ou precisão excedente e descrição inválida. Recalcular a comparação antes de montar e confirmar que qualquer mudança de versão/estado bloqueia o lote.
+5. Confirmar o lote com o segundo consentimento e verificar source `santander-pdf-test`, resposta do recibo da API sem IDs/versão em claro e hash do pedido associado à versão e identificação no registro da API. Enquanto a tela do recibo estiver aberta, conferir versão e IDs mostrados a partir do rascunho local e a distinção entre IDs de origem e IDs internos de transação. Confirmar que linhas omitidas não foram gravadas.
+6. Simular timeout após envio e consultar estado do mesmo lote. Reabrir/consultar não deve criar duplicatas nem iniciar nova confirmação automaticamente.
+7. Com o recibo aberto, reverter o lote e conferir auditoria. Alterar uma linha criada e tentar reverter: a reversão deve recusar atomicamente o lote inteiro, preservando também as linhas intactas. Confirmar que não há ação de reversão fora da tela do recibo aberta.
+8. Sair/trocar titular ou servidor e confirmar descarte do estado temporário e isolamento do perfil de teste.
+
+**Verificações executadas de V2-02k.** Passaram 547 testes SwiftPM, 621 testes Xcode para Mac e 164 testes de API em PostgreSQL descartável. A compilação Release para macOS concluiu sem assinatura e a integração de API foi repetida cinco vezes. Resultados locais com dados sintéticos; não comprovam homologação HTTPS com login e seleção manual, início do piloto, autorização para dados reais ou implantação.
+
+**Ensaio Mac de confirmação, sem reversão.** Em uma cópia Debug instrumentada do app, foi injetado no painel um rascunho sintético. A execução usou HTTP loopback, Express e PostgreSQL descartável. O saldo sintético era R$ 952,36 antes e R$ 940,01 após confirmar uma saída de R$ 12,35. A tela exibiu versão e IDs a partir do rascunho local, distinguindo IDs de origem dos IDs internos de transação, embora a API omita esses campos no payload do recibo.
+
+**Nova execução Mac de confirmação e reversão.** Com dados sintéticos, a automação AppKit acionou o botão destrutivo na folha de confirmação. `POST /api/transactions/import/reverse` respondeu HTTP 200 e a interface exibiu **Lote revertido**. No PostgreSQL descartável, após a reversão havia um lançamento ativo, um removido logicamente e um recibo revertido; o saldo foi restaurado a R$ 952,36. Esta é evidência de execução local do fluxo com base descartável, não homologação HTTPS, login manual, seleção manual de arquivo ou uso de dados reais.
 
 ## V2-02c · Conferência de recibos no Mac
 
