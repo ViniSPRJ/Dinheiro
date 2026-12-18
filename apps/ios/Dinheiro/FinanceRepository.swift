@@ -4,19 +4,25 @@ import Foundation
 struct FinanceRepository: Sendable {
     private let api: API
     private let validate: @MainActor @Sendable () throws -> Void
+    private let sessionActive: @MainActor @Sendable () -> Bool
 
     @MainActor
     init?(session: SessionStore) {
         guard let api = session.client else { return nil }
         self.api = api
         let accessID = session.accessID
-        validate = { [weak session] in
+        let check: @MainActor @Sendable () -> Bool = { [weak session] in
+            guard let session else { return false }
+            return session.accessID == accessID && session.client === api
+        }
+        sessionActive = check
+        validate = {
             try Task.checkCancellation()
-            guard let session, session.accessID == accessID, session.client === api else {
-                throw APIError.expired
-            }
+            guard check() else { throw APIError.expired }
         }
     }
+
+    @MainActor var isSessionActive: Bool { sessionActive() }
 
     private func read<T: Decodable & Sendable>(_ path: String, page: Int? = nil, query: [URLQueryItem] = []) async throws -> T {
         try await validate()

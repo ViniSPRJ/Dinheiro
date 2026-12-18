@@ -14,9 +14,11 @@ private struct WeeklyRowStyle: LabeledContentStyle {
 struct WeeklyPanel: View {
     let loadReserves: @Sendable () async throws -> GoalReserveSnapshot
     let loadHistory: @Sendable () async throws -> WeeklyHistory
+    var isSessionAuthenticated: @Sendable () -> Bool = { true }
     @State private var reviewingHistory = false
     @State private var reviewingReserve = false
     @State private var reviewingScope = false
+    @State private var reviewingPilot = false
     @Environment(\.dismiss) private var dismiss
     @State private var demo = WeeklyExample()
     @State private var alerts = false
@@ -75,6 +77,9 @@ struct WeeklyPanel: View {
         .sheet(isPresented: $reviewingHistory) { WeeklyHistoryPanel(load: loadHistory) }
         .sheet(isPresented: $reviewingReserve) { GoalReservePanel(load: loadReserves) }
         .sheet(isPresented: $reviewingScope) { ScopeValidityPanel() }
+        .sheet(isPresented: $reviewingPilot) {
+            PilotPersistencePanel(isSessionAuthenticated: isSessionAuthenticated)
+        }
         .sheet(isPresented: $alerts) { GoalAlertPanel() }
         .sheet(isPresented: $simulating) { GoalSimulationPanel() }
     }
@@ -140,6 +145,9 @@ struct WeeklyPanel: View {
                 Button("Cobertura e perímetro") { reviewingScope = true }
                     .keyboardShortcut("v", modifiers: [.command, .shift])
                     .accessibilityIdentifier("weekly-scope-validity")
+                Button("Ensaio de persistência") { reviewingPilot = true }
+                    .keyboardShortcut("e", modifiers: [.command, .shift])
+                    .accessibilityIdentifier("weekly-pilot-persistence")
             }
             Text("Referência de \(date(demo.start.date)) a \(date(demo.end.date)) · Horário de Brasília")
                 .foregroundStyle(.secondary)
