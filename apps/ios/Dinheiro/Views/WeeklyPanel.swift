@@ -16,6 +16,7 @@ struct WeeklyPanel: View {
     let loadHistory: @Sendable () async throws -> WeeklyHistory
     @State private var reviewingHistory = false
     @State private var reviewingReserve = false
+    @State private var reviewingScope = false
     @Environment(\.dismiss) private var dismiss
     @State private var demo = WeeklyExample()
     @State private var alerts = false
@@ -73,6 +74,7 @@ struct WeeklyPanel: View {
         .tint(.indigo)
         .sheet(isPresented: $reviewingHistory) { WeeklyHistoryPanel(load: loadHistory) }
         .sheet(isPresented: $reviewingReserve) { GoalReservePanel(load: loadReserves) }
+        .sheet(isPresented: $reviewingScope) { ScopeValidityPanel() }
         .sheet(isPresented: $alerts) { GoalAlertPanel() }
         .sheet(isPresented: $simulating) { GoalSimulationPanel() }
     }
@@ -132,7 +134,13 @@ struct WeeklyPanel: View {
 
     private var coverage: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Fontes válidas · \(demo.coverage)").font(.system(.title2, design: .serif).bold())
+            HStack {
+                Text("Fontes válidas · \(demo.coverage)").font(.system(.title2, design: .serif).bold())
+                Spacer()
+                Button("Cobertura e perímetro") { reviewingScope = true }
+                    .keyboardShortcut("v", modifiers: [.command, .shift])
+                    .accessibilityIdentifier("weekly-scope-validity")
+            }
             Text("Referência de \(date(demo.start.date)) a \(date(demo.end.date)) · Horário de Brasília")
                 .foregroundStyle(.secondary)
             ForEach(demo.sources) { source in
