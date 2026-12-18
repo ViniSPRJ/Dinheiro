@@ -2,12 +2,19 @@
 import SwiftUI
 
 struct ReservePreview: View {
+    let loadAuthenticated: (@Sendable () async throws -> LiquiditySnapshot)?
+
+    init(loadAuthenticated: (@Sendable () async throws -> LiquiditySnapshot)? = nil) {
+        self.loadAuthenticated = loadAuthenticated
+    }
+
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
     @State private var goal = 6
     @State private var currency = "BRL"
     @State private var complete = true
     @State private var details = false
+    @State private var authenticated = false
 
     private let liquid: Decimal = 100_000
     private let committed: Decimal = 20_000
@@ -29,46 +36,84 @@ struct ReservePreview: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             HStack {
-                Label("Demonstração com dados fictícios", systemImage: "flask")
-                    .font(.callout.weight(.medium)).foregroundStyle(accent)
-                Spacer()
-                Picker("Moeda de exibição", selection: $currency) {
-                    Text("BRL").tag("BRL")
-                    Text("USD").tag("USD")
-                }.labelsHidden().pickerStyle(.segmented).frame(width: 116)
-            }
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Liquidez").font(.system(size: 32, weight: .medium, design: .serif))
-                if let monthly = ReserveCoverage.monthlyBudget(expenses),
-                   let result = ReserveCoverage.calculate(available: available, monthly: monthly,
-                                                         goalMonths: goal, complete: complete) {
-                    diagnosis(result)
+                if authenticated {
+                    Label("Perfil sintético de teste autenticado", systemImage: "lock.shield")
+                        .font(.callout.weight(.medium)).foregroundStyle(accent)
                 } else {
-                    Label("Histórico incompleto", systemImage: "calendar.badge.exclamationmark").font(.headline)
-                    Text("Faltam as despesas de novembro. Complete o mês para calcular a cobertura e a distância até a meta.")
+                    Label("Demonstração com dados fictícios", systemImage: "flask")
+                        .font(.callout.weight(.medium)).foregroundStyle(accent)
                 }
-                Divider()
-                DisclosureGroup("Como calculamos", isExpanded: $details) {
-                    evidence.padding(.top, 8)
+                Spacer()
+                if loadAuthenticated != nil {
+                    Button(authenticated ? "Voltar à demonstração" : "Liquidez autenticada") {
+                        authenticated.toggle()
+                    }
+                    .keyboardShortcut("l", modifiers: [.command, .shift])
+                    .accessibilityIdentifier(authenticated ? "liquidity-back-demo" : "liquidity-authenticated")
+                }
+                if !authenticated {
+                    Picker("Moeda de exibição", selection: $currency) {
+                        Text("BRL").tag("BRL")
+                        Text("USD").tag("USD")
+                    }.labelsHidden().pickerStyle(.segmented).frame(width: 116)
                 }
             }
-            .padding(24)
-            .background(.background, in: RoundedRectangle(cornerRadius: 20))
-            .overlay(RoundedRectangle(cornerRadius: 20).stroke(.primary.opacity(0.10)))
-            .shadow(color: .black.opacity(0.06), radius: 12, y: 5)
-            HStack {
-                Stepper("Meta de \(goal) \(goal == 1 ? "mês" : "meses")", value: $goal, in: 1...24)
-                    .fixedSize()
-                Spacer()
-                Toggle("Simular mês ausente", isOn: Binding(get: { !complete }, set: { complete = !$0 }))
-                Button("Fechar") { dismiss() }.keyboardShortcut(.cancelAction)
+            if authenticated, let loadAuthenticated {
+                ScrollView {
+                    LiquidityAuthenticatedView(load: loadAuthenticated, accent: accent)
+                        .padding(.trailing, 4)
+                }
+                HStack {
+                    Spacer()
+                    Button("Fechar") { dismiss() }.keyboardShortcut(.cancelAction)
+                }
+            } else {
+                demonstration
             }
         }
         .monospacedDigit()
         .padding(28)
-        .frame(width: 620)
+        .frame(minWidth: authenticated ? 620 : nil, idealWidth: authenticated ? 680 : nil,
+               minHeight: authenticated ? 540 : nil, idealHeight: authenticated ? 640 : nil)
+        .frame(width: authenticated ? nil : 620)
         .background(scheme == .dark ? Color(white: 0.10) : Color(red: 0.97, green: 0.97, blue: 0.99))
         .tint(accent)
+        .onDisappear {
+            authenticated = false
+            goal = 6
+            currency = "BRL"
+            complete = true
+            details = false
+        }
+    }
+
+    @ViewBuilder private var demonstration: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Liquidez").font(.system(size: 32, weight: .medium, design: .serif))
+            if let monthly = ReserveCoverage.monthlyBudget(expenses),
+               let result = ReserveCoverage.calculate(available: available, monthly: monthly,
+                                                     goalMonths: goal, complete: complete) {
+                diagnosis(result)
+            } else {
+                Label("Histórico incompleto", systemImage: "calendar.badge.exclamationmark").font(.headline)
+                Text("Faltam as despesas de novembro. Complete o mês para calcular a cobertura e a distância até a meta.")
+            }
+            Divider()
+            DisclosureGroup("Como calculamos", isExpanded: $details) {
+                evidence.padding(.top, 8)
+            }
+        }
+        .padding(24)
+        .background(.background, in: RoundedRectangle(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(.primary.opacity(0.10)))
+        .shadow(color: .black.opacity(0.06), radius: 12, y: 5)
+        HStack {
+            Stepper("Meta de \(goal) \(goal == 1 ? "mês" : "meses")", value: $goal, in: 1...24)
+                .fixedSize()
+            Spacer()
+            Toggle("Simular mês ausente", isOn: Binding(get: { !complete }, set: { complete = !$0 }))
+            Button("Fechar") { dismiss() }.keyboardShortcut(.cancelAction)
+        }
     }
 
     private func diagnosis(_ result: ReserveCoverage) -> some View {
