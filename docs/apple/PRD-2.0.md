@@ -24,11 +24,13 @@ O PR #28 (`754c346`) integrou à `main` a comparação com o histórico de teste
 
 ### Próxima fonte patrimonial · IRPF 2026
 
-**Proposta para V2-01 e V2-03.** O [PR #33](https://github.com/ViniSPRJ/Dinheiro/pull/33) testa o núcleo em memória com texto fictício e CPF mascarado. A identificação por máscara só serve para os exemplos sintéticos. A interface e a leitura de arquivos reais continuam fora desta etapa. A declaração ainda não foi fornecida. Usar cada bem, direito ou dívida como referência histórica. Preservar exercício, data-base lida no documento, titular, moeda, valor declarado e página de origem. Manter avaliação atual, sua fonte e sua data em campos separados.
+**Prévia sintética no Mac · V2-01 e V2-03.** O [PR #33](https://github.com/ViniSPRJ/Dinheiro/pull/33) integrou o núcleo em memória. Em **Carteira → IRPF de exemplo**, a [revisão de três itens fictícios](registros/irpf.md) exercita vínculos, avaliações, cobertura de dívidas, reimportação e comparação de uma retificação. O resultado se limita aos itens novos do exemplo. O CPF mascarado distingue apenas os exemplos sintéticos. A prévia não lê declarações reais nem altera a carteira.
+
+**Critérios de referência.** Usar cada bem, direito ou dívida como referência histórica. Preservar exercício, data-base lida no documento, titular, moeda, valor declarado e página de origem. Manter avaliação atual, sua fonte e sua data em campos separados.
 
 Antes de incorporar um item, mostrar as possíveis correspondências e pedir confirmação do vínculo. Uma posição já incluída na corretora entra uma vez no patrimônio. Reimportar a mesma declaração não cria outro bem. Uma retificação deve abrir comparação com a versão anterior. Se faltar avaliação atual ou cobertura de dívidas, mostrar o subtotal e as pendências. Uma mudança no conjunto de bens exige rever a comparabilidade entre fechamentos.
 
-Validar primeiro com exemplos fictícios de bem já cadastrado, dívida, posição sem preço, retificação e reimportação. A entrega do arquivo para análise local não autoriza retenção, envio a modelos ou escrita no histórico.
+A entrega do arquivo para análise local não autoriza retenção, envio a modelos ou escrita no histórico.
 
 ## 1. A experiência semanal
 
