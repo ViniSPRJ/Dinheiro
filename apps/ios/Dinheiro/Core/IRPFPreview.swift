@@ -1,3 +1,20 @@
+/// Posição fictícia do Fundo Horizonte, única fonte do candidato, da avaliação do fundo
+/// e do valor observado no patrimônio. Não depende do histórico fiscal nem da referência.
+struct IRPFExamplePosition: Sendable {
+    let id: String
+    let name: String
+    let currency: String
+    let date: String
+    let source: String
+    let cents: Int64
+
+    static let horizonte = IRPFExamplePosition(
+        id: "pos-horizonte", name: "Fundo Horizonte", currency: "BRL",
+        date: "2026-12-17", source: "Corretora fictícia", cents: 300_000)
+
+    var candidate: IRPFCandidate { IRPFCandidate(id: id, name: name, kind: .position) }
+}
+
 /// Ensaio local e descartável. As decisões e avaliações existem apenas nesta prévia.
 struct IRPFPreview: Sendable {
     let declaration: IRPFDeclaration
@@ -23,7 +40,7 @@ struct IRPFPreview: Sendable {
     init() throws {
         declaration = try Self.example(corrected: false)
         matching = IRPFMatching(items: declaration.items, candidates: [
-            IRPFCandidate(id: "pos-horizonte", name: "Fundo Horizonte", kind: .position)
+            IRPFExamplePosition.horizonte.candidate
         ])
         _ = history.importDeclaration(declaration)
         try setValuation(index: 0, enabled: true)
@@ -40,20 +57,26 @@ struct IRPFPreview: Sendable {
     }
 
     mutating func setValuation(index: Int, enabled: Bool) throws {
-        guard declaration.items.indices.contains(index) else { throw IRPFMatching.Problem.index }
+        guard declaration.items.indices.contains(index), matching.matches.indices.contains(index)
+        else { throw IRPFMatching.Problem.index }
         let item = declaration.items[index]
         guard enabled else {
             valuedItems.removeValue(forKey: item.identity)
             return
         }
-        let quote: (cents: Int64, source: String)
-        switch item.description {
-        case "Fundo Horizonte": quote = (300_000, "Corretora fictícia")
-        case "Bicicleta Aurora": quote = (100_000, "Estimativa fictícia de revenda")
-        case "Empréstimo Solar": quote = (30_000, "Saldo devedor fictício")
-        default: throw IRPFDeclaration.Problem.invalidItem
+        let position = IRPFExamplePosition.horizonte
+        let quote: (cents: Int64, source: String, date: String)
+        // A posição é identificada pelo candidato de ID estável, não pelo texto do item.
+        if matching.matches[index].candidates.contains(where: { $0.kind == .position && $0.id == position.id }) {
+            quote = (position.cents, position.source, position.date)
+        } else {
+            switch item.description {
+            case "Bicicleta Aurora": quote = (100_000, "Estimativa fictícia de revenda", "2026-12-17")
+            case "Empréstimo Solar": quote = (30_000, "Saldo devedor fictício", "2026-12-17")
+            default: throw IRPFDeclaration.Problem.invalidItem
+            }
         }
-        guard let valued = item.withCurrentValuation(cents: quote.cents, source: quote.source, date: "2026-12-17")
+        guard let valued = item.withCurrentValuation(cents: quote.cents, source: quote.source, date: quote.date)
         else { throw IRPFDeclaration.Problem.invalidValue }
         valuedItems[item.identity] = valued
     }

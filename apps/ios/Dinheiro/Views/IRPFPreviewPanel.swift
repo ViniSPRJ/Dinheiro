@@ -5,7 +5,8 @@ import SwiftUI
 struct IRPFPreviewPanel: View {
     @Environment(\.dismiss) private var dismiss
     @State private var preview: IRPFPreview?
-    @State private var comparing = false
+    private enum Page { case review, comparison, wealth }
+    @State private var page = Page.review
     @State private var notice: String?
     @State private var failed = false
 
@@ -16,9 +17,12 @@ struct IRPFPreviewPanel: View {
                 Divider()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
-                        if comparing {
+                        switch page {
+                        case .wealth:
+                            IRPFWealthView(preview: preview)
+                        case .comparison:
                             comparison(preview)
-                        } else {
+                        case .review:
                             ForEach(Array(preview.matches.enumerated()), id: \.element.item.identity) { index, match in
                                 card(match, index: index, year: preview.declaration.calendarYear)
                             }
@@ -26,8 +30,8 @@ struct IRPFPreviewPanel: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .id(comparing)
-                if !comparing { totals(preview) }
+                .id(page)
+                if page == .review { totals(preview) }
             } else if !failed {
                 ProgressView("Preparando exemplo…")
             }
@@ -62,19 +66,24 @@ struct IRPFPreviewPanel: View {
                     .foregroundStyle(Color.muted)
             }
             Spacer()
-            if comparing {
-                Button("Voltar à revisão") { comparing = false }
+            switch page {
+            case .wealth:
+                Button("Voltar à revisão") { page = .review }
+                    .keyboardShortcut("p", modifiers: [.command, .shift])
+                    .accessibilityIdentifier("irpf-review")
+            case .comparison:
+                Button("Voltar à revisão") { page = .review }
                     .keyboardShortcut("t", modifiers: [.command, .shift])
                     .accessibilityIdentifier("irpf-back")
-            } else {
+            case .review:
                 Button("Reimportar exemplo") {
                     update { try $0.reimport() }
                     if !failed { notice = "Declaração repetida. Uma versão mantida, sem alterar as escolhas." }
                 }
                 .accessibilityIdentifier("irpf-reimport")
-                Button("Comparar retificação") { notice = nil; comparing = true }
+                Button("Comparar retificação") { notice = nil; page = .comparison }
                     .keyboardShortcut("t", modifiers: [.command, .shift])
-                .accessibilityIdentifier("irpf-compare")
+                    .accessibilityIdentifier("irpf-compare")
             }
         }
     }
@@ -157,6 +166,10 @@ struct IRPFPreviewPanel: View {
                     set: { value in update { $0.debtsCovered = value } }
                 ))
                 .accessibilityIdentifier("irpf-debts")
+                Spacer()
+                Button("Conferir patrimônio") { notice = nil; page = .wealth }
+                    .keyboardShortcut("p", modifiers: [.command, .shift])
+                    .accessibilityIdentifier("irpf-wealth")
                 Spacer()
                 VStack(alignment: .trailing, spacing: 3) {
                     Text(summary.completeTotalCents == nil ? "Subtotal dos itens novos" : "Total dos itens novos")
