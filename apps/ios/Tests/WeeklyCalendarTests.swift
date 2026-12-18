@@ -10,7 +10,7 @@ import Testing
 // Respostas legadas sem calendário só comprovam uma publicação exata.
 private let historico = "BR-1994-2025-v1"
 private func fonte(_ id: String, _ moeda: String, _ valor: String) -> String {
-    "{\"id\":\"\(id)\",\"kind\":\"asset\",\"currency\":\"\(moeda)\",\"version\":\"v1\",\"asOf\":\"1994-07-01\",\"validThrough\":\"2027-01-31\",\"amount\":\"\(valor)\"}"
+    "{\"id\":\"\(id)\",\"kind\":\"asset\",\"currency\":\"\(moeda)\",\"version\":\"v1\",\"asOf\":\"1994-07-01\",\"validThrough\":\"2028-01-31\",\"amount\":\"\(valor)\"}"
 }
 private func ptax(_ rate: String, _ data: String, versao: String? = "q1", calendario: String? = "BR-2026-v1") -> String {
     var p = "\"rate\":\"\(rate)\",\"rateDate\":\"\(data)\""
@@ -124,15 +124,40 @@ private func fechamentoHistorico(_ date: String, _ publication: String, calendar
 }
 
 @Test func ptaxForaDeCoberturaExigeExataSemCalendario() throws {
-    let date = "2027-01-04"
+    let date = "2028-01-03"
     let exact = try fechamentoHistorico(date, date, calendar: nil).validated()
     #expect(exact.change(currency: "USD")?.after == 180)
-    for calendar in [historico, "BR-2026-v1"] {
+    for calendar in [historico, "BR-2026-v1", "BR-2027-v1"] {
         let model = try fechamentoHistorico(date, date, calendar: calendar)
         #expect(throws: Error.self) { try model.validated() }
     }
-    let stale = try fechamentoHistorico(date, "2026-12-31", calendar: nil)
+    let stale = try fechamentoHistorico(date, "2027-12-31", calendar: nil)
     #expect(throws: Error.self) { try stale.validated() }
+}
+
+@Test func ptaxBR2027ViraAnoEFeriados() throws {
+    for (date, expected) in [("2027-01-01", "2026-12-31"), ("2027-01-03", "2026-12-31"),
+                             ("2027-02-09", "2027-02-05"), ("2027-02-10", "2027-02-10"),
+                             ("2027-03-28", "2027-03-25"), ("2027-05-27", "2027-05-26"),
+                             ("2027-11-15", "2027-11-12"), ("2027-12-26", "2027-12-24"),
+                             ("2027-12-31", "2027-12-31")] {
+        #expect(PTAXCalendar.version(for: date) == "BR-2027-v1")
+        #expect(PTAXCalendar.expected(date) == expected)
+    }
+    #expect(PTAXCalendar.version(for: "2026-12-31") == "BR-2026-v1")
+    #expect(PTAXCalendar.version(for: "2028-01-01") == nil)
+    #expect(PTAXCalendar.expected("2028-01-03") == "2028-01-03")
+}
+
+@Test func ptaxBR2027ValidaNaVirada() throws {
+    let ok = try fechamentoHistorico("2027-01-01", "2026-12-31", calendar: "BR-2027-v1").validated()
+    #expect(ok.after.expectedRateDate == "2026-12-31")
+    for (date, publication, calendar) in [("2027-01-01", "2026-12-31", "BR-2026-v1"),
+                                          ("2027-02-09", "2027-02-05", "BR-2026-v1"),
+                                          ("2027-02-09", "2027-02-09", "BR-2027-v1")] {
+        let history = try fechamentoHistorico(date, publication, calendar: calendar)
+        #expect(throws: Error.self) { try history.validated() }
+    }
 }
 
 @Test func exataDiaUtilSemCalendarioValida() throws {
@@ -177,5 +202,24 @@ import CryptoKit
     }
     let digest = hash.finalize().map { String(format: "%02x", $0) }.joined()
     #expect(digest == "8eca62b35eeebc6d074b89265ed6a16b782fdcaf743d451f1a9180dc2855fc9a")
+}
+
+@Test func ptaxBR2027ConfereTodosOs365Dias() throws {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = .gmt
+    var date = try #require(calendar.date(from: DateComponents(year: 2027, month: 1, day: 1)))
+    var hash = SHA256()
+    var scheduled = 0
+    for _ in 0..<365 {
+        let civil = try #require(CivilDay(date: date, calendar: calendar))
+        let publication = PTAXCalendar.expected(civil.iso)
+        #expect(PTAXCalendar.version(for: civil.iso) == "BR-2027-v1")
+        if publication == civil.iso { scheduled += 1 }
+        hash.update(data: Data((publication + "\n").utf8))
+        date = try #require(calendar.date(byAdding: .day, value: 1, to: date))
+    }
+    let digest = hash.finalize().map { String(format: "%02x", $0) }.joined()
+    #expect(scheduled == 251)
+    #expect(digest == "e1af5367ab2b57401dbd14a2d912239f66e914aa00ea05e226dc65e40f54c6ac")
 }
 #endif

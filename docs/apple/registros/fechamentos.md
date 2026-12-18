@@ -13,7 +13,7 @@ O [serviço de revisão](../../../apps/api/src/services/wealthReview.ts) e a [de
 
 ## Calendário de publicações
 
-No histórico semanal, o [servidor](../../../apps/api/src/services/ptaxCalendar.ts) identifica a última publicação prevista até a data civil do fechamento. O [Mac](../../../apps/ios/Dinheiro/Core/PTAXCalendar.swift) refaz a verificação. Para uma publicação anterior, o app exige a versão do calendário e exibe a data efetiva. O calendário cobre fechamentos entre 01/07/1994 e 31/12/2026. Após o limite vale apenas a cotação exata, sem versão de calendário. Antes do início do real a consulta não é aceita. A simulação manual e os demais fluxos que exigem cotação exata permanecem inalterados.
+No histórico semanal, o [servidor](../../../apps/api/src/services/ptaxCalendar.ts) identifica a última publicação prevista até a data civil do fechamento. O [Mac](../../../apps/ios/Dinheiro/Core/PTAXCalendar.swift) refaz a verificação. Para uma publicação anterior, o app exige a versão do calendário e exibe a data efetiva. O calendário cobre fechamentos entre 01/07/1994 e 31/12/2027. Após o limite vale apenas a cotação exata, sem versão de calendário. Antes do início do real a consulta não é aceita. A simulação manual e os demais fluxos que exigem cotação exata permanecem inalterados.
 
 ### Histórico BR-1994-2025-v1
 
@@ -38,6 +38,14 @@ A agenda exclui fins de semana e as datas da [lista de feriados nacionais da ANB
 A última data publicada coincidiu com a esperada em cada um dos 345 dias de 2026 até esse corte. Servidor e Swift coincidiram nos 365 dias. O período após o corte representa a agenda prevista. Não há extrapolação automática para outro ano.
 
 **Falhas.** Domingo 01/02 aceita sexta 30/01. Segunda 02/02 sem confirmação própria fica sem conversão. Se o mesmo boletim tiver taxas conflitantes nos dois fechamentos, suspender a conversão e preservar os saldos nativos. Distinguir a versão do calendário da versão da cotação.
+
+### Agenda BR-2027-v1
+
+A agenda exclui fins de semana e os feriados bancários nacionais previstos para 2027, com Páscoa em 28/03/2027 (Lei 662/1949, Lei 14.759/2023 e Resolução CMN 4.880/2020, conforme a lista da ANBIMA): 01/01, 08/02 e 09/02 (Carnaval), 26/03 (Paixão de Cristo), 21/04, 01/05, 27/05 (Corpus Christi), 07/09, 12/10, 02/11, 15/11, 20/11 e 25/12. Quarta-feira de Cinzas (10/02) e os dias 24 e 31 de dezembro seguem com publicação prevista, como em 2026. Os 251 dias úteis previstos de 2027 saem de 261 dias de semana menos 10 feriados em dias úteis.
+
+**Virada do ano.** Os fechamentos de 01/01, 02/01 e 03/01/2027 recuam para 31/12/2026, dia útil de 2026, com a versão `BR-2027-v1`. O recuo consulta os feriados do ano de cada data testada.
+
+**Paridade.** Servidor e Swift calculam a última publicação prevista para cada um dos 365 dias de 2027. O SHA-256 do resultado em UTF-8, com LF após cada data, é `e1af5367ab2b57401dbd14a2d912239f66e914aa00ea05e226dc65e40f54c6ac` nos dois testes. Uma data futura no calendário representa agenda prevista e não comprova publicação ocorrida. Não há extrapolação automática para 2028.
 
 ## Exemplo sintético (PRD 2.0, seção 2.2)
 

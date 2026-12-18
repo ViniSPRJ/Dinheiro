@@ -4,7 +4,8 @@ import Foundation
 /// Keep in sync with services/ptaxCalendar.ts and the publication record.
 enum PTAXCalendar {
     static func version(for date: String) -> String? {
-        guard date >= "1994-07-01", date <= "2026-12-31", CivilDay(serverDate: date)?.iso == date else { return nil }
+        guard date >= "1994-07-01", date <= "2027-12-31", CivilDay(serverDate: date)?.iso == date else { return nil }
+        if date.hasPrefix("2027-") { return "BR-2027-v1" }
         return date.hasPrefix("2026-") ? "BR-2026-v1" : "BR-1994-2025-v1"
     }
 
@@ -52,10 +53,21 @@ enum PTAXCalendar {
         return days
     }()
 
-    private static let holidays: Set<String> = [
+    private static let holidays2026: Set<String> = [
         "01-01", "02-16", "02-17", "04-03", "04-21", "05-01", "06-04",
         "09-07", "10-12", "11-02", "11-15", "11-20", "12-25"
     ]
+
+    private static let holidays2027: Set<String> = [
+        "01-01", "02-08", "02-09", "03-26", "04-21", "05-01", "05-27",
+        "09-07", "10-12", "11-02", "11-15", "11-20", "12-25"
+    ]
+
+    private static func closed(_ iso: String) -> Bool {
+        if iso.hasPrefix("2027-") { return holidays2027.contains(String(iso.suffix(5))) }
+        if iso.hasPrefix("2026-") { return holidays2026.contains(String(iso.suffix(5))) }
+        return archive.contains(iso)
+    }
 
     static func expected(_ date: String) -> String {
         guard version(for: date) != nil else { return date }
@@ -65,8 +77,7 @@ enum PTAXCalendar {
         guard var day = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
         else { return date }
         var iso = date
-        while [1, 7].contains(calendar.component(.weekday, from: day)) ||
-              (iso.hasPrefix("2026-") ? holidays.contains(String(iso.suffix(5))) : archive.contains(iso)) {
+        while [1, 7].contains(calendar.component(.weekday, from: day)) || closed(iso) {
             guard let prior = calendar.date(byAdding: .day, value: -1, to: day),
                   let civil = CivilDay(date: prior, calendar: calendar) else { return date }
             day = prior

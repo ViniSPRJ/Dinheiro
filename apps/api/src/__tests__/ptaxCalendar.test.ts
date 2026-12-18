@@ -12,7 +12,33 @@ it.each([
 });
 
 it('does not extrapolate publication rules outside the reviewed calendar', () => {
-  expect(ptaxCalendar('2027-01-03')).toEqual({ expected: '2027-01-03', version: null });
+  for (const date of ['2028-01-01', '2028-01-02', '2028-01-03']) {
+    expect(ptaxCalendar(date)).toEqual({ expected: date, version: null });
+  }
+});
+
+it.each([
+  ['2027-01-01', '2026-12-31'], ['2027-01-02', '2026-12-31'], ['2027-01-03', '2026-12-31'],
+  ['2027-02-09', '2027-02-05'], ['2027-02-10', '2027-02-10'],
+  ['2027-03-28', '2027-03-25'], ['2027-05-27', '2027-05-26'],
+  ['2027-11-15', '2027-11-12'], ['2027-12-26', '2027-12-24'], ['2027-12-31', '2027-12-31'],
+])('requires the last scheduled bulletin for %s (BR-2027-v1)', (date, expected) => {
+  expect(ptaxCalendar(date)).toEqual({ expected, version: 'BR-2027-v1' });
+});
+
+// Frozen from the 2027 schedule in fechamentos.md; the Swift test uses the same digest.
+it('matches the BR-2027-v1 schedule on all 365 days of 2027', () => {
+  const digest = createHash('sha256');
+  let scheduled = 0;
+  for (let ms = Date.parse('2027-01-01'); ms <= Date.parse('2027-12-31'); ms += 86_400_000) {
+    const date = new Date(ms).toISOString().slice(0, 10);
+    const { expected, version } = ptaxCalendar(date);
+    expect(version).toBe('BR-2027-v1');
+    if (expected === date) scheduled++;
+    digest.update(expected + '\n');
+  }
+  expect(scheduled).toBe(251);
+  expect(digest.digest('hex')).toBe('e1af5367ab2b57401dbd14a2d912239f66e914aa00ea05e226dc65e40f54c6ac');
 });
 
 // Frozen digest of observed BCB publication days, not generated from the calendar.
