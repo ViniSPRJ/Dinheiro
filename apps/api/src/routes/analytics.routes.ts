@@ -1,4 +1,5 @@
 import { weeklyTestHistory } from '../controllers/weeklyHistory.controller.js';
+import { liquidityTestPreview } from '../controllers/liquidityPreview.controller.js';
 import { ledgerReport } from '../controllers/wealthLedger.controller.js';
 import { currencyReport, quote, quoteHistory } from "../controllers/displayCurrency.controller.js";
 import { Router, type RequestHandler } from 'express';
@@ -7,9 +8,16 @@ import { authMiddleware } from '../middleware/auth.js';
 
 const router = Router();
 
+// Prevent caching even on 401 responses for the synthetic liquidity preview route.
+router.use('/liquidity-test-preview', (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+
 // All routes require authentication
 router.use(authMiddleware);
 router.get('/weekly-test-history', weeklyTestHistory);
+router.get('/liquidity-test-preview', liquidityTestPreview);
 router.get('/wealth-ledger', ledgerReport);
 // Each review requires its own explicit test user, even if another review is enabled.
 function testHistoryAccess(key: 'DINHEIRO_RECEIPT_TEST_USER_ID' | 'DINHEIRO_PDF_TEST_USER_ID' | 'DINHEIRO_IRPF_TEST_USER_ID'): RequestHandler {

@@ -31,7 +31,7 @@ struct FinanceViews: View {
             .sheet(isPresented: $irpfVisible) { IRPFPreviewPanel(loadLedger: { try await repository.irpfTestHistory() }) }
             .sheet(isPresented: $ledgerVisible) { WealthLedgerPanel(repository: repository) }
             .sheet(isPresented: $weeklyDemo) { WeeklyPanel(loadReserves: repository.goalReserves, loadHistory: repository.weeklyHistory) }
-            .sheet(isPresented: $reserveDemo) { ReservePreview() }
+            .sheet(isPresented: $reserveDemo) { ReservePreview(loadAuthenticated: { try await repository.liquidityTestPreview() }) }
             .sheet(isPresented: $csvDemo) { StatementCSVPreview(repository: repository, onImported: { revision += 1 }) }
             .sheet(isPresented: $advisorDemo) { AdvisorPreview() }
             #endif
