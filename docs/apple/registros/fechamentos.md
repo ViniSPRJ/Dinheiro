@@ -78,3 +78,5 @@ Em Conciliação, escolha “Conferir patrimônio líquido…” e conclua a con
 O app usa as fontes atuais como modelo. A existência delas na data inicial não foi verificada. Esta simulação não vale como evidência do piloto. Sem PTAX exata para as duas datas, confira os saldos nativos e tente novamente. A regra de publicação anterior do histórico conferido não se aplica à simulação manual.
 
 O teste sintético em Swift reproduz os dois resultados acima e verifica que a mudança de saldo, o efeito cambial e o ajuste de arredondamento somam a variação exibida.
+
+A política de validade por classe de fonte e o bloqueio por mudança de perímetro têm um ensaio sintético próprio, em [validade por classe de fonte e mudança de perímetro](validade-perimetro.md). Os prazos são fictícios e a política real segue pendente.
