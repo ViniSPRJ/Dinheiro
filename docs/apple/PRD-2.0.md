@@ -24,7 +24,9 @@ O PR #28 (`754c346`) integrou à `main` a comparação com o histórico de teste
 
 ### Próxima fonte patrimonial · IRPF 2026
 
-**Prévia sintética no Mac · V2-01 e V2-03.** O [PR #33](https://github.com/ViniSPRJ/Dinheiro/pull/33) integrou o núcleo em memória. Em **Carteira → IRPF de exemplo**, a [revisão de três itens fictícios](registros/irpf.md) exercita vínculos, avaliações, cobertura de dívidas, reimportação e comparação de uma retificação. O resultado se limita aos itens novos do exemplo. O CPF mascarado distingue apenas os exemplos sintéticos. A prévia não lê declarações reais nem altera a carteira.
+**Prévia sintética no Mac · V2-01 e V2-03.** O PR #33 integrou o núcleo em memória e o [PR #35](https://github.com/ViniSPRJ/Dinheiro/pull/35) integrou a revisão em **Carteira → IRPF de exemplo**. Após resolver as pendências, os itens novos somam R$ 700,00. Em **Conferir patrimônio**, a carteira fictícia contribui uma única vez com R$ 3.000,00. O patrimônio líquido do exemplo chega a R$ 3.700,00.
+
+A [conferência por fonte](registros/irpf.md#conferência-patrimonial-no-mac) suspende o total se uma avaliação estiver ausente, em outra moeda ou fora da data de 17/12/2026. Simular R$ 10,00 a mais na carteira e no saldo devedor gera duas divergências e bloqueia a conciliação mesmo com subtotal inalterado. A referência é sintética. A máscara de CPF só serve ao exemplo. A prévia não lê declarações reais nem altera a carteira.
 
 **Critérios de referência.** Usar cada bem, direito ou dívida como referência histórica. Preservar exercício, data-base lida no documento, titular, moeda, valor declarado e página de origem. Manter avaliação atual, sua fonte e sua data em campos separados.
 

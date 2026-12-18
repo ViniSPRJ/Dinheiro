@@ -8,7 +8,7 @@ O Dinheiro reúne contas, despesas, dívidas e investimentos em BRL e USD. O foc
 | --- | --- |
 | [Importar extratos](docs/apple/registros/importacao.md) | Revise CSV, OFX XML ou XLSX antes de confirmar. Confira linhas novas, duplicadas e conflitantes. A confirmação de um lote válido grava lançamentos na conta de teste. |
 | [Conferir um recibo](docs/apple/registros/recibos/Digitalizado.pdf) | Abra o PDF de exemplo em **Importação**, escolha **Recibo** e depois **Conferir com histórico de exemplo**. Selecione a conta fictícia e compare a compra de R$ 35,50 com o original. Fechar a prévia descarta a conferência. |
-| [Revisar o IRPF fictício](docs/apple/registros/irpf.md) | Em Carteira, escolha IRPF de exemplo. Vincule a posição já conhecida, avalie o bem e confira a dívida. Fechar descarta as escolhas. |
+| [Revisar o IRPF fictício](docs/apple/registros/irpf.md) | Em Carteira, abra **IRPF de exemplo**. Revise os itens e escolha **Conferir patrimônio** para comparar cada fonte e simular divergências que se anulam no saldo. |
 | [Conciliar patrimônio](docs/apple/registros/conciliacao.md) | Confira saldos por conta, transferências, pagamentos, posições e dívidas. Verifique se o saldo da corretora já inclui cada posição. |
 | [Explicar a variação](docs/apple/registros/fechamentos.md) | Simule uma data anterior informada manualmente. Alterne entre BRL e USD para ver o efeito dos saldos, do câmbio e do arredondamento. Sem PTAX válida para as duas datas, a comparação mantém os valores originais. |
 | [Simular uma meta](docs/apple/registros/meta-viagem.md) | Em Planejamento, compare o valor mensal e o prazo da viagem fictícia. Alterne entre gráfico e tabela e feche sem salvar. |
