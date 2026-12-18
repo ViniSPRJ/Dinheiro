@@ -68,17 +68,18 @@ public struct IRPFDeclaration: Sendable {
         guard lines.contains(where: { $0.caseInsensitiveCompare("BENS E DIREITOS") == .orderedSame }),
               lines.contains(where: { $0.caseInsensitiveCompare("DÍVIDAS E ÔNUS REAIS") == .orderedSame || $0.caseInsensitiveCompare("DIVIDAS E ONUS REAIS") == .orderedSame })
         else { throw Problem.missingSheets }
-        guard let exerciseLine = lines.first(where: { $0.hasPrefix("Exercício:") }),
-              let exercise = Int(exerciseLine.dropFirst("Exercício:".count).trimmingCharacters(in: .whitespaces)),
-              let yearLine = lines.first(where: { $0.hasPrefix("Ano-calendário:") }),
-              let year = Int(yearLine.dropFirst("Ano-calendário:".count).trimmingCharacters(in: .whitespaces)),
-              let dateLine = lines.first(where: { $0.hasPrefix("Data-base:") }),
-              let taxpayerLine = lines.first(where: { $0.hasPrefix("CPF do titular:") })
-        else { throw Problem.malformedHeader }
+        func header(_ prefix: String) throws -> String {
+            let matches = lines.filter { $0.hasPrefix(prefix) }
+            guard matches.count == 1 else { throw Problem.malformedHeader }
+            return String(matches[0].dropFirst(prefix.count)).trimmingCharacters(in: .whitespaces)
+        }
+        guard let exercise = Int(try header("Exercício:")),
+              let year = Int(try header("Ano-calendário:")) else { throw Problem.malformedHeader }
+        let date = try header("Data-base:")
+        let taxpayer = try header("CPF do titular:")
         guard exercise == requiredExercise else { throw Problem.exercise(expected: requiredExercise, actual: exercise) }
         // Exercício e as duas datas de situação usam anos de quatro dígitos.
-        guard (1002...9999).contains(exercise), year == exercise - 1, dateLine == "Data-base: 31/12/\(year)" else { throw Problem.invalidBaseDate }
-        let taxpayer = String(taxpayerLine.dropFirst("CPF do titular:".count)).trimmingCharacters(in: .whitespaces)
+        guard (1002...9999).contains(exercise), year == exercise - 1, date == "31/12/\(year)" else { throw Problem.invalidBaseDate }
         guard taxpayer.wholeMatch(of: /\*{3}\.\*{3}\.\*{3}-[0-9]{2}/) != nil else { throw Problem.unmaskedTaxpayer }
 
         var section: Section?
@@ -113,12 +114,15 @@ public struct IRPFDeclaration: Sendable {
             let key = String(line[..<separator]).trimmingCharacters(in: .whitespaces)
             let value = String(line[line.index(after: separator)...]).trimmingCharacters(in: .whitespaces)
             if key == "Grupo", fields["Grupo"] != nil { try emit(fields, section: section); fields = [:] }
+            let field: String
             switch key {
-            case "Grupo", "Código", "Discriminação", "Página": fields[key] = value
-            case "Situação em 31/12/\(year - 1)": fields["Anterior"] = value
-            case "Situação em 31/12/\(year)": fields["Base"] = value
-            default: break
+            case "Grupo", "Código", "Discriminação", "Página": field = key
+            case "Situação em 31/12/\(year - 1)": field = "Anterior"
+            case "Situação em 31/12/\(year)": field = "Base"
+            default: continue
             }
+            guard fields[field] == nil else { throw Problem.invalidItem }
+            fields[field] = value
         }
         try emit(fields, section: section)
         guard !parsed.isEmpty else { throw Problem.invalidItem }

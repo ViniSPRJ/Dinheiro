@@ -19,7 +19,6 @@
 			buildConfigurationList = D1000000000000000000000A;
 			developmentRegion = "pt-BR";
 			knownRegions = ("pt-BR", Base);
-			packageReferences = (D10000000000000000000026);
 			mainGroup = D10000000000000000000002;
 			productRefGroup = D10000000000000000000003;
 			projectDirPath = "";
@@ -85,7 +84,6 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				ENABLE_TESTABILITY = YES;
-				ONLY_ACTIVE_ARCH = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 			};
 		};
@@ -183,7 +181,6 @@
 			productName = DinheiroTests;
 			productReference = D1000000000000000000001F;
 			productType = "com.apple.product-type.bundle.unit-test";
-			packageProductDependencies = (D10000000000000000000027);
 			buildConfigurationList = D10000000000000000000023;
 			buildPhases = (D10000000000000000000020, D10000000000000000000021, D10000000000000000000022);
 			dependencies = (D10000000000000000000009);
@@ -205,7 +202,7 @@
 		D10000000000000000000021 = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
-			files = (D10000000000000000000028);
+			files = ();
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		D10000000000000000000022 = {
@@ -247,19 +244,6 @@
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Dinheiro.app/Dinheiro";
 				"TEST_HOST[sdk=macosx*]" = "$(BUILT_PRODUCTS_DIR)/Dinheiro.app/Contents/MacOS/Dinheiro";
 			};
-		};
-		D10000000000000000000026 = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = .;
-		};
-		D10000000000000000000027 = {
-			isa = XCSwiftPackageProductDependency;
-			package = D10000000000000000000026;
-			productName = DinheiroCore;
-		};
-		D10000000000000000000028 = {
-			isa = PBXBuildFile;
-			productRef = D10000000000000000000027;
 		};
 	};
 	rootObject = D10000000000000000000001;

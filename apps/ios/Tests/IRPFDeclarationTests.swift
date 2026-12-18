@@ -1,6 +1,10 @@
 import Foundation
 import Testing
+#if SWIFT_PACKAGE
 @testable import DinheiroCore
+#else
+@testable import Dinheiro
+#endif
 
 @Suite("IRPF 2026 sintético")
 struct IRPFDeclarationTests {
@@ -202,6 +206,27 @@ struct IRPFDeclarationTests {
             #expect(throws: IRPFDeclaration.Problem.invalidBaseDate) {
                 try IRPFDeclaration(text: text, pageCount: 5, requiredExercise: exercise)
             }
+        }
+    }
+
+    @Test func repeatedIdentityCannotEnterSubtotalTwice() throws {
+        let first = try #require(parse().items[0].withCurrentValuation(cents: 100, source: "Teste", date: "2026-12-16"))
+        let second = try #require(first.withCurrentValuation(cents: 200, source: "Outra fonte", date: "2026-12-17"))
+        var matching = IRPFMatching(items: [first, second], candidates: [])
+        for index in matching.matches.indices { try matching.decide(index: index, as: .declaredNew) }
+        #expect(throws: IRPFPortfolioSummary.Problem.duplicateIdentity) {
+            try IRPFPortfolioSummary(matches: matching.matches, debtsCovered: true)
+        }
+    }
+
+    @Test func repeatedFieldsCannotOverwriteItemOrHeader() {
+        for line in ["Grupo: 01", "Código: 01", "Discriminação: Conta fictícia Aurora 0042",
+                     "Situação em 31/12/2024: R$ 1.000,01", "Situação em 31/12/2025: R$ 1.250,99", "Página: 2"] {
+            let duplicate = fixture.replacingOccurrences(of: line, with: "\(line)\n\(line)")
+            #expect(throws: IRPFDeclaration.Problem.invalidItem) { try parse(duplicate) }
+        }
+        for line in ["Exercício: 2025", "Ano-calendário: 2024", "Data-base: 31/12/2024", "CPF do titular: ***.***.***-73"] {
+            #expect(throws: IRPFDeclaration.Problem.malformedHeader) { try parse(fixture + "\n" + line) }
         }
     }
 

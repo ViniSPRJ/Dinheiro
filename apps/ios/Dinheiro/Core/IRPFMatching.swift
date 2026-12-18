@@ -74,12 +74,14 @@ public struct IRPFPortfolioSummary: Sendable {
     public let pendingItemIdentities: [String]
     public let debtsCovered: Bool
 
-    public enum Problem: Error, Equatable { case overflow }
+    public enum Problem: Error, Equatable { case overflow, duplicateIdentity }
 
     public init(matches: [IRPFMatch], debtsCovered: Bool) throws {
         var subtotal: Int64 = 0
         var pending: [String] = []
+        var identities = Set<String>()
         for match in matches {
+            guard identities.insert(match.item.identity).inserted else { throw Problem.duplicateIdentity }
             switch match.decision {
             case .pending: pending.append(match.item.identity)
             case .linked: continue // já consta no razão
