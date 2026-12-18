@@ -61,17 +61,33 @@ struct IRPFDeclarationTests {
     @Test func matchingNeedsExplicitDecisionAndExistingPositionCountsOnce() throws {
         let declaration = try parse()
         let existing = IRPFCandidate(id: "pos-1", name: "Conta fictícia Aurora 0042", kind: .account)
-        var matching = IRPFMatching(items: declaration.items, candidates: [existing])
+        let linkedAndPriced = try #require(declaration.items[0].withCurrentValuation(cents: 300_000, source: "Avaliação sintética", date: "2026-12-16"))
+        let newAndPriced = try #require(declaration.items[1].withCurrentValuation(cents: 90_000, source: "Cotação fictícia", date: "2026-12-16"))
+        var matching = IRPFMatching(items: [linkedAndPriced, newAndPriced], candidates: [existing])
         #expect(matching.matches[0].decision == .pending)
         try matching.decide(index: 0, as: .linked(candidateID: "pos-1"))
         try matching.decide(index: 1, as: .declaredNew)
-        let valued = try #require(declaration.items[1].withCurrentValuation(cents: 90_000, source: "Cotação fictícia", date: "2026-12-16"))
-        matching = IRPFMatching(items: [declaration.items[0], valued], candidates: [existing])
-        try matching.decide(index: 0, as: .linked(candidateID: "pos-1"))
-        try matching.decide(index: 1, as: .declaredNew)
         let summary = IRPFPortfolioSummary(matches: matching.matches, debtsCovered: true)
+        #expect(matching.matches[0].item.currentValuationCents == 300_000)
         #expect(summary.knownSubtotalCents == 90_000)
         #expect(summary.completeTotalCents == 90_000)
+    }
+
+    @Test func declaredDebtReducesSubtotalAndCompletenessRequiresCoverage() throws {
+        let declaration = try parse()
+        let asset = try #require(declaration.items[0].withCurrentValuation(cents: 100_000, source: "Avaliação sintética", date: "2026-12-16"))
+        let debt = try #require(declaration.items[2].withCurrentValuation(cents: 30_000, source: "Saldo fictício", date: "2026-12-16"))
+        var matching = IRPFMatching(items: [asset, debt], candidates: [])
+        for index in matching.matches.indices { try matching.decide(index: index, as: .declaredNew) }
+
+        let covered = IRPFPortfolioSummary(matches: matching.matches, debtsCovered: true)
+        #expect(covered.pendingItemIdentities.isEmpty)
+        #expect(covered.knownSubtotalCents == 70_000)
+        #expect(covered.completeTotalCents == 70_000)
+
+        let uncovered = IRPFPortfolioSummary(matches: matching.matches, debtsCovered: false)
+        #expect(uncovered.completeTotalCents == nil)
+        #expect(uncovered.pendingItemIdentities.contains("cobertura-de-dividas"))
     }
 
     @Test func unpricedPositionAndUnknownDebtCoverageSuspendCompleteTotal() throws {
