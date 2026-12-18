@@ -38,6 +38,7 @@ enum LocalStatement: Codable, Sendable {
     }
 
     static func runReaderIfRequested() {
+        LocalIRPFDocument.runReaderIfRequested()
         let args = CommandLine.arguments
         guard args.count == 4, args[1] == flag else { return }
         let result: LocalStatement

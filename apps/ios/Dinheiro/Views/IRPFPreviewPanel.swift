@@ -1,14 +1,19 @@
 #if os(macOS)
 import SwiftUI
 
-/// Uma revisão por apresentação. O painel não recebe repositório nem documentos.
+/// Uma revisão por apresentação. A consulta autenticada é somente leitura e descartada ao fechar.
 struct IRPFPreviewPanel: View {
     @Environment(\.dismiss) private var dismiss
+    let loadLedger: (@Sendable () async throws -> WealthLedger)?
     @State private var preview: IRPFPreview?
-    private enum Page { case review, comparison, wealth }
+    private enum Page { case review, comparison, wealth, authenticated }
     @State private var page = Page.review
     @State private var notice: String?
     @State private var failed = false
+
+    init(loadLedger: (@Sendable () async throws -> WealthLedger)? = nil) {
+        self.loadLedger = loadLedger
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -18,6 +23,10 @@ struct IRPFPreviewPanel: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
                         switch page {
+                        case .authenticated:
+                            if let loadLedger {
+                                IRPFAuthenticatedView(initialDeclaration: preview.declaration, loadLedger: loadLedger)
+                            }
                         case .wealth:
                             IRPFWealthView(preview: preview)
                         case .comparison:
@@ -61,12 +70,18 @@ struct IRPFPreviewPanel: View {
     private func header(_ model: IRPFPreview) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 5) {
-                Text("IRPF \(String(model.declaration.exercise)) · Exemplo fictício").font(.title2.bold())
-                Text("Base \(model.declaration.baseDate)  ·  CPF \(model.declaration.maskedTaxpayer)")
-                    .foregroundStyle(Color.muted)
+                Text("IRPF \(String(model.declaration.exercise)) · \(page == .authenticated ? "Carteira autenticada" : "Exemplo fictício")").font(.title2.bold())
+                if page != .authenticated {
+                    Text("Base \(model.declaration.baseDate)  ·  CPF \(model.declaration.maskedTaxpayer)")
+                        .foregroundStyle(Color.muted)
+                }
             }
             Spacer()
             switch page {
+            case .authenticated:
+                Button("Voltar à revisão") { page = .review }
+                    .keyboardShortcut("k", modifiers: [.command, .shift])
+                    .accessibilityIdentifier("irpf-back-from-auth")
             case .wealth:
                 Button("Voltar à revisão") { page = .review }
                     .keyboardShortcut("p", modifiers: [.command, .shift])
@@ -81,6 +96,11 @@ struct IRPFPreviewPanel: View {
                     if !failed { notice = "Declaração repetida. Uma versão mantida, sem alterar as escolhas." }
                 }
                 .accessibilityIdentifier("irpf-reimport")
+                if loadLedger != nil {
+                    Button("Carteira autenticada") { notice = nil; page = .authenticated }
+                        .keyboardShortcut("k", modifiers: [.command, .shift])
+                        .accessibilityIdentifier("irpf-authenticated")
+                }
                 Button("Comparar retificação") { notice = nil; page = .comparison }
                     .keyboardShortcut("t", modifiers: [.command, .shift])
                     .accessibilityIdentifier("irpf-compare")

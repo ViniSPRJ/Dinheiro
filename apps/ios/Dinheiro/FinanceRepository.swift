@@ -93,6 +93,11 @@ struct FinanceRepository: Sendable {
         let ledger: WealthLedger = try await read("analytics/pdf-test-history")
         return try PDFReconciliation.validatedHistory(ledger)
     }
+
+    func irpfTestHistory() async throws -> WealthLedger {
+        let ledger: WealthLedger = try await read("analytics/irpf-test-history")
+        return try PDFReconciliation.validatedHistory(ledger)
+    }
     #endif
 
     func wealthLedger(version: String? = nil, pairs: [WealthPair] = [], purchases: [WealthPurchase] = []) async throws -> WealthLedger {

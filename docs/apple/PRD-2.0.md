@@ -34,6 +34,8 @@ Antes de incorporar um item, mostrar as possíveis correspondências e pedir con
 
 A entrega do arquivo para análise local não autoriza retenção, envio a modelos ou escrita no histórico.
 
+A evolução seguinte no Mac acrescenta leitura local isolada de declarações sintéticas (`.txt` UTF-8 e `.pdf` textual, sem OCR) e conciliação somente leitura contra o razão autenticado de teste (`GET /api/analytics/irpf-test-history`, exigindo `NODE_ENV=test`, `DINHEIRO_IRPF_TEST_USER_ID` e titular `@example.invalid`), detalhada em [leitura local e conciliação autenticada](registros/irpf.md#leitura-local-e-conciliação-com-carteira-autenticada-no-mac). Moedas estrangeiras seguem isoladas do total em BRL, o documento é descartado em memória e todos os bloqueios do piloto permanecem.
+
 ## 1. A experiência semanal
 
 A primeira pessoa atendida administra contas e investimentos em reais e dólares, tem compromissos futuros e quer decidir se precisa ajustar o plano. O piloto usa um único titular. Uma visão familiar futura exige autorização individual e regras para bens compartilhados.
