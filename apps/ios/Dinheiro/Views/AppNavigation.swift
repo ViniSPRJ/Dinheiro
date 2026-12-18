@@ -111,6 +111,11 @@ struct AppNavigation<Content: View>: View {
             .accessibilityLabel("Seções do aplicativo")
         } detail: {
             detailPane
+                #if os(macOS)
+                // O aviso de câmbio medido na largura mínima não deve
+                // impor sua altura à janela inteira e cortar a barra lateral.
+                .frame(minHeight: 0, maxHeight: .infinity)
+                #endif
         }
     }
 
