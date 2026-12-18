@@ -114,7 +114,7 @@ As decisões valem apenas na memória da comparação atual. Confira que decidir
 
 ## V2-02l · Importação integral de PDF no Mac
 
-**V2-02k foi integrado pelo PR #30 (`7e93583`); V2-02l está na branch `feat/pdf-completo`, com PR #31 em andamento.** O modo integral é separado do modo parcial de V2-02k: toda linha do PDF deve estar manualmente vinculada (`.linked`) a candidato ainda válido e exclusivo ou declarada nova no manifesto e em `.noMatch`. A declaração explícita também classifica como nova uma linha que estivesse pendente ou `.distinct`. Recomparar os vínculos contra a revisão atual. O construtor cria uma cópia de `PDFDecisions`, marca as linhas do manifesto como `.distinct` nessa cópia e usa `PDFImport.make(review:decisions:ledger:accountID:sourceIDs:)` para as validações e a ordem já definidas em V2-02k. As decisões da tela não são mutadas.
+**V2-02k foi integrado pelo PR #30 (`7e93583`). O PR #31 (`a8f6205`) integrou V2-02l à `main`.** O modo integral é separado do modo parcial de V2-02k: toda linha do PDF deve estar manualmente vinculada (`.linked`) a candidato ainda válido e exclusivo ou declarada nova no manifesto e em `.noMatch`. A declaração explícita também classifica como nova uma linha que estivesse pendente ou `.distinct`. Recomparar os vínculos contra a revisão atual. O construtor cria uma cópia de `PDFDecisions`, marca as linhas do manifesto como `.distinct` nessa cópia e usa `PDFImport.make(review:decisions:ledger:accountID:sourceIDs:)` para as validações e a ordem já definidas em V2-02k. As decisões da tela não são mutadas.
 
 O contrato do núcleo é `PDFCompleteImport.make(review: SantanderReview, decisions: PDFDecisions, ledger: WealthLedger, accountID: String, manifest: String) throws -> BankImportDraft`. O manifesto aceita até 32768 bytes, sem cabeçalho, uma linha por lançamento novo, separadores `;`, terminações LF ou CRLF e quebra final opcional. Cada linha contém índice 1-based, data ISO, valor assinado canônico e ID estável fornecido. Exemplo fictício: `2;2026-12-10;-47.64;ORIGEM-7WX` representa débito de R$ 47,64 na segunda linha da revisão; o ID é independente do índice. O índice, a data e o valor precisam coincidir exatamente com os dados da revisão; IDs não são gerados. Rejeitar espaços, zeros à esquerda, sinal `+`, valores ou datas ambíguos, omissão ou sobra de linhas, repetição de índice, linha vinculada presente no manifesto, duplicidade interna entre novas, conta inválida, mais de 200 novas ou zero novas. Todos os erros do contrato são `APIError.invalidResponse`.
 
@@ -122,7 +122,7 @@ Na interface, o seletor **Modo de importação** oferece **Parcial** e **Integra
 
 ### Roteiro de validação V2-02l
 
-**Status do ensaio:** há três rodadas Mac Debug AppKit registradas abaixo. A primeira cobriu os cancelamentos antes da última mudança de texto e da guarda de 200 da interface. A segunda repetiu o caminho de sucesso na versão final em banco novo. A terceira revalidou os cancelamentos na versão final em banco novo.
+As três rodadas locais em Debug com AppKit precederam o [ensaio por HTTPS](#pdf-fictício-por-https-no-mac). A primeira cobriu os cancelamentos antes da última mudança de texto e da guarda de 200 da interface. A segunda repetiu o caminho de sucesso na versão final em banco novo. A terceira revalidou os cancelamentos na versão final em banco novo.
 
 1. Confirmar que o modo parcial continua independente. No integral, deixar cada linha pendente, vinculada a candidato exclusivo válido, ou declarada nova por manifesto; nenhum estado incompleto deve liberar a prévia.
 2. Validar manifesto vazio, só com espaços, acima de 32768 bytes, com cabeçalho, formato de separador inválido, LF e CRLF, com e sem quebra final. Aceitar apenas a sintaxe definida.
@@ -142,6 +142,34 @@ Na mesma rodada, a prévia exibiu somente as 36 linhas novas e a quantidade vinc
 **Rodada 2 · caminho de sucesso da versão final.** Em banco descartável novo, as fontes conferidas com `cmp` eram idênticas às de `950455d`. A prévia listou as mesmas 36 linhas novas e informou a quantidade vinculada; gravação e reversão usaram as mesmas 36 linhas JSON exatas e responderam HTTP 200. Contagens e saldos coincidiram com a primeira rodada, com zero divergências após gravar. Esta rodada não repetiu os dois cancelamentos, cobertos somente na primeira. O login foi automatizado em loopback; não houve HTTPS, login manual, escolha manual do arquivo nem produção.
 
 **Rodada 3 · cancelamentos na versão final.** Em outro banco novo com as fontes de `950455d`, o login automatizado e o logout responderam HTTP 200. O primeiro cancelamento ocorreu antes de qualquer envio de linhas. Só o segundo teve um POST de prévia, com 36 linhas e HTTP 200. Não houve confirmação nem reversão. Após cada cancelamento, a conferência SQL mostrou um lançamento ativo, zero removidos, zero recibos e saldo de R$ 952,36. Não houve login manual, escolha manual do arquivo nem HTTPS.
+
+### PDF fictício por HTTPS no Mac
+
+Em 17/12/2026, a versão Release de `a8f6205` usou a API de teste pela rede privada. O servidor restringia as rotas disponíveis. As consultas de resumo e fluxo de caixa retornaram 404 nesse ambiente.
+
+**Sessão manual.** O titular entrou por HTTPS (HTTP 200, cookie com Secure, HttpOnly e SameSite) e escolheu o PDF textual fictício. A prévia local exibiu três páginas, 37 lançamentos, saldo inicial de R$ 1.000,00, 18 entradas de R$ 3.098,52 e 19 saídas de R$ 737,58. O saldo final de R$ 3.360,94 confere com esses totais. A sessão terminou com logout HTTP 200 antes da conciliação.
+
+**Sessão automatizada em base nova.** A automação externa da Release não conseguiu habilitar o botão Entrar. Em uma cópia Debug instrumentada, o teste autenticou via `SessionStore`, abriu o PDF pelo leitor local e usou eventos AppKit para operar os painéis. A seleção manual do arquivo pertence à sessão anterior. As tentativas de ajustar os cliques terminaram antes de enviar o lote.
+
+A conta de teste já continha a saída de R$ 47,64 de 20/01/2026. O teste vinculou essa linha ao candidato existente e usou o manifesto para as outras 36. A prévia integral mostrou 36 novas e uma vinculada. Os créditos somaram R$ 3.098,52 e os débitos novos R$ 689,94, com acréscimo líquido de R$ 2.408,58.
+
+| Etapa | Ativos | Removidos logicamente | Recibos confirmados | Recibos revertidos | Saldo |
+|---|---:|---:|---:|---:|---:|
+| Início | 1 | 0 | 0 | 0 | R$ 952,36 |
+| Cancelar antes do envio | 1 | 0 | 0 | 0 | R$ 952,36 |
+| Cancelar na prévia assinada | 1 | 0 | 0 | 0 | R$ 952,36 |
+| Confirmar após os dois consentimentos | 37 | 0 | 1 | 0 | R$ 3.360,94 |
+| Reverter pelo recibo aberto | 1 | 36 | 1 | 1 | R$ 952,36 |
+
+O primeiro cancelamento não enviou linhas. O segundo gerou apenas um POST de prévia, com resposta 200. Os dois devolveram a tela à consulta inicial e preservaram o saldo no PostgreSQL descartável.
+
+Na terceira passagem pelo painel, a prévia, a confirmação e a reversão responderam 200 por HTTPS. A API registrou JSON com 36 linhas, conta esperada e versão do PDF em cada requisição. A conferência por data, descrição, valor assinado e multiplicidade encontrou zero diferenças nos 37 lançamentos ativos após a gravação. O recibo exibiu 36 importados. A automação acionou **Reverter lote** na folha de confirmação e a tela exibiu **Lote revertido**. É o mesmo recibo, agora com reversão registrada.
+
+Depois da reversão, uma conferência independente recalculou as 36 chaves de origem do manifesto e verificou titular, conta, datas, descrições, valores e remoções lógicas. Somente o movimento já vinculado permaneceu ativo. Na primeira execução, a busca interna por acessibilidade não localizou **Sair**.
+
+Uma segunda base descartável reproduziu a tabela e a conferência das 36 chaves. Nas duas execuções, a automação do lote terminou com erro ao tentar acionar **Sair** e a rotina de encerramento fez logout. Em outra sessão Debug, sem repetir a importação, um clique por acessibilidade no botão **Sair** da barra lateral acionou o callback registrado no app. A sessão mudou para `signedOut` e o POST de logout retornou 200 por HTTPS.
+
+Estas verificações cobrem o cenário sintético em sessões separadas. Não houve execução contínua de ponta a ponta na Release, teste em iPhone ou iPad, uso de declaração real ou liberação do piloto.
 
 ## V2-02k · Confirmação de lote PDF no perfil de teste
 
