@@ -1,7 +1,12 @@
 // Version and sources in docs/apple/registros/fechamentos.md. This is a schedule,
 // never evidence that the BCB actually published the expected closing bulletin.
-const holidays = new Set([
+const holidays2026 = new Set([
   '01-01', '02-16', '02-17', '04-03', '04-21', '05-01', '06-04',
+  '09-07', '10-12', '11-02', '11-15', '11-20', '12-25',
+]);
+
+const holidays2027 = new Set([
+  '01-01', '02-08', '02-09', '03-26', '04-21', '05-01', '05-27',
   '09-07', '10-12', '11-02', '11-15', '11-20', '12-25',
 ]);
 
@@ -44,14 +49,20 @@ for (const line of `1994 09-07 10-03 10-12 11-02 11-15
   for (const day of dates) archive.add(year + '-' + day);
 }
 
+function closed(iso: string) {
+  if (iso.startsWith('2027-')) return holidays2027.has(iso.slice(5));
+  if (iso.startsWith('2026-')) return holidays2026.has(iso.slice(5));
+  return archive.has(iso);
+}
+
 // The caller validates the ISO civil day. Never infer a closure from a missing quote.
 export function ptaxCalendar(date: string) {
-  if (date < '1994-07-01' || date > '2026-12-31') return { expected: date, version: null };
-  const version = date.startsWith('2026-') ? 'BR-2026-v1' : 'BR-1994-2025-v1';
+  if (date < '1994-07-01' || date > '2027-12-31') return { expected: date, version: null };
+  const version = date.startsWith('2027-') ? 'BR-2027-v1'
+    : date.startsWith('2026-') ? 'BR-2026-v1' : 'BR-1994-2025-v1';
   const candidate = new Date(date + 'T00:00:00Z');
   let expected = date;
-  while (candidate.getUTCDay() === 0 || candidate.getUTCDay() === 6 ||
-         (expected.startsWith('2026-') ? holidays.has(expected.slice(5)) : archive.has(expected))) {
+  while (candidate.getUTCDay() === 0 || candidate.getUTCDay() === 6 || closed(expected)) {
     candidate.setUTCDate(candidate.getUTCDate() - 1);
     expected = candidate.toISOString().slice(0, 10);
   }
