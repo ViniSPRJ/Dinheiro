@@ -76,7 +76,8 @@ public struct IRPFDeclaration: Sendable {
               let taxpayerLine = lines.first(where: { $0.hasPrefix("CPF do titular:") })
         else { throw Problem.malformedHeader }
         guard exercise == requiredExercise else { throw Problem.exercise(expected: requiredExercise, actual: exercise) }
-        guard year == exercise - 1, dateLine == "Data-base: 31/12/\(year)" else { throw Problem.invalidBaseDate }
+        // Exercício e as duas datas de situação usam anos de quatro dígitos.
+        guard (1002...9999).contains(exercise), year == exercise - 1, dateLine == "Data-base: 31/12/\(year)" else { throw Problem.invalidBaseDate }
         let taxpayer = String(taxpayerLine.dropFirst("CPF do titular:".count)).trimmingCharacters(in: .whitespaces)
         guard taxpayer.wholeMatch(of: /\*{3}\.\*{3}\.\*{3}-[0-9]{2}/) != nil else { throw Problem.unmaskedTaxpayer }
 
@@ -145,7 +146,7 @@ public struct IRPFDeclaration: Sendable {
 /// acrescentam versão e comparação item a item, sem substituir a anterior.
 public struct IRPFDeclarationHistory: Sendable {
     public enum Change: Equatable, Sendable {
-        case included(String), removed(String)
+        case included(String), removed(String), metadataChanged(String)
         case valueChanged(String, oldPreviousCents: Int64, newPreviousCents: Int64, oldBaseCents: Int64, newBaseCents: Int64)
     }
     public struct Comparison: Sendable { public let changes: [Change] }
@@ -154,31 +155,33 @@ public struct IRPFDeclarationHistory: Sendable {
 
     public init() {}
     public mutating func importDeclaration(_ declaration: IRPFDeclaration) -> ImportResult {
-        if let exact = versions.firstIndex(where: { $0.exercise == declaration.exercise && $0.items.map(\.identity).sorted() == declaration.items.map(\.identity).sorted() && Self.sameValues($0.items, declaration.items) }) {
-            return .reimported(version: exact + 1)
+        let related = versions.indices.filter {
+            versions[$0].exercise == declaration.exercise && versions[$0].maskedTaxpayer == declaration.maskedTaxpayer
         }
-        let previous = versions.last(where: { $0.exercise == declaration.exercise })
-        let comparison = previous.map { old in Self.compare(old.items, declaration.items) }
+        var comparison: Comparison?
+        for index in related.reversed() {
+            let diff = Self.compare(versions[index].items, declaration.items)
+            if diff.changes.isEmpty { return .reimported(version: index + 1) }
+            if comparison == nil { comparison = diff }
+        }
         versions.append(declaration)
         return .newVersion(version: versions.count, comparison: comparison)
     }
 
-    private struct Values: Equatable { let previous: Int64; let base: Int64 }
-    private static func sameValues(_ a: [IRPFDeclaration.Item], _ b: [IRPFDeclaration.Item]) -> Bool {
-        let left = Dictionary(uniqueKeysWithValues: a.map { ($0.identity, Values(previous: $0.previousYearCents, base: $0.baseYearCents)) })
-        let right = Dictionary(uniqueKeysWithValues: b.map { ($0.identity, Values(previous: $0.previousYearCents, base: $0.baseYearCents)) })
-        return left == right
-    }
     private static func compare(_ old: [IRPFDeclaration.Item], _ new: [IRPFDeclaration.Item]) -> Comparison {
         let before = Dictionary(uniqueKeysWithValues: old.map { ($0.identity, $0) })
         let after = Dictionary(uniqueKeysWithValues: new.map { ($0.identity, $0) })
         var changes = after.keys.filter { before[$0] == nil }.sorted().map(Change.included)
         changes += before.keys.filter { after[$0] == nil }.sorted().map(Change.removed)
         for key in Set(before.keys).intersection(Set(after.keys)).sorted() {
-            if before[key]!.previousYearCents != after[key]!.previousYearCents || before[key]!.baseYearCents != after[key]!.baseYearCents {
+            guard let original = before[key], let corrected = after[key] else { continue }
+            if original.section != corrected.section || original.currency != corrected.currency || original.page != corrected.page {
+                changes.append(.metadataChanged(key))
+            }
+            if original.previousYearCents != corrected.previousYearCents || original.baseYearCents != corrected.baseYearCents {
                 changes.append(.valueChanged(key,
-                    oldPreviousCents: before[key]!.previousYearCents, newPreviousCents: after[key]!.previousYearCents,
-                    oldBaseCents: before[key]!.baseYearCents, newBaseCents: after[key]!.baseYearCents))
+                    oldPreviousCents: original.previousYearCents, newPreviousCents: corrected.previousYearCents,
+                    oldBaseCents: original.baseYearCents, newBaseCents: corrected.baseYearCents))
             }
         }
         return Comparison(changes: changes)

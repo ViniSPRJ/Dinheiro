@@ -74,7 +74,9 @@ public struct IRPFPortfolioSummary: Sendable {
     public let pendingItemIdentities: [String]
     public let debtsCovered: Bool
 
-    public init(matches: [IRPFMatch], debtsCovered: Bool) {
+    public enum Problem: Error, Equatable { case overflow }
+
+    public init(matches: [IRPFMatch], debtsCovered: Bool) throws {
         var subtotal: Int64 = 0
         var pending: [String] = []
         for match in matches {
@@ -82,8 +84,15 @@ public struct IRPFPortfolioSummary: Sendable {
             case .pending: pending.append(match.item.identity)
             case .linked: continue // já consta no razão
             case .declaredNew:
-                guard let value = match.item.currentValuationCents else { pending.append(match.item.identity); continue }
-                if match.item.section == .debts { subtotal -= value } else { subtotal += value }
+                guard match.item.currency == "BRL", let value = match.item.currentValuationCents else {
+                    pending.append(match.item.identity)
+                    continue
+                }
+                let (next, overflow) = match.item.section == .debts
+                    ? subtotal.subtractingReportingOverflow(value)
+                    : subtotal.addingReportingOverflow(value)
+                guard !overflow else { throw Problem.overflow }
+                subtotal = next
             }
         }
         if !debtsCovered { pending.append("cobertura-de-dividas") }
