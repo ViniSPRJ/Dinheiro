@@ -6,6 +6,7 @@ struct FinanceViews: View {
     @EnvironmentObject private var offline: OfflineBalances
     @State private var entryDemo = false
     #if os(macOS)
+    @State private var irpfVisible = false
     @State private var ledgerVisible = false
     @State private var weeklyDemo = false
     @State private var reserveDemo = false
@@ -27,6 +28,7 @@ struct FinanceViews: View {
                     #endif
             }
             #if os(macOS)
+            .sheet(isPresented: $irpfVisible) { IRPFPreviewPanel() }
             .sheet(isPresented: $ledgerVisible) { WealthLedgerPanel(repository: repository) }
             .sheet(isPresented: $weeklyDemo) { WeeklyPanel(loadReserves: repository.goalReserves, loadHistory: repository.weeklyHistory) }
             .sheet(isPresented: $reserveDemo) { ReservePreview() }
@@ -40,6 +42,11 @@ struct FinanceViews: View {
                 #if os(macOS)
                 if section == .entries {
                     Button("Importação", systemImage: "tablecells") { csvDemo = true }
+                }
+                if section == .portfolio {
+                    Button("IRPF de exemplo", systemImage: "doc.text.magnifyingglass") { irpfVisible = true }
+                        .help("Conferir declaração fictícia do IRPF 2026")
+                        .accessibilityIdentifier("irpf-open")
                 }
                 if section == .overview || section == .accounts {
                     Button("Conciliação", systemImage: "checklist") { ledgerVisible = true }
