@@ -9,6 +9,8 @@ struct PDFImportPanel: View {
     let repository: FinanceRepository
     let draft: BankImportDraft?
     let accountName: String
+    var completeNewCount: Int? = nil
+    var completeLinkedCount: Int? = nil
     let onImported: @MainActor () -> Void
 
     private enum Phase {
@@ -35,6 +37,9 @@ struct PDFImportPanel: View {
     @State private var confirmClose = false
     @State private var message: String?
     @State private var job: Task<Void, Never>?
+    /// Metadados integrais pertencem somente ao rascunho escolhido, nunca a uma pendência recuperada.
+    @State private var selectedCompleteDraft = false
+    @State private var selectedDraft = false
 
     private var isBusy: Bool { job != nil }
 
@@ -107,9 +112,10 @@ struct PDFImportPanel: View {
             Text("Prévia assinada · \(resultSummary(result))")
                 .font(.headline)
                 .fixedSize(horizontal: false, vertical: true)
+            if selectedCompleteDraft { completeTotals(draft, result: result, confirmed: false, reverted: false) }
             header(draft)
             if canConfirm(result) {
-                Toggle("Confirmo gravar \(count(result, "new")) \(count(result, "new") == 1 ? "lançamento novo" : "lançamentos novos") em \(accountName) como teste", isOn: $writeConsent)
+                Toggle("Confirmo gravar \(count(result, "new")) \(count(result, "new") == 1 ? "lançamento novo" : "lançamentos novos") em \(selectedDraft ? accountName : "a conta do lote") como teste\(selectedCompleteDraft ? " (\(completeLinkedCount ?? 0) vinculadas no PDF)" : "")", isOn: $writeConsent)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text("Gravação indisponível: há conflitos, linhas a conferir ou nada novo.")
@@ -141,6 +147,7 @@ struct PDFImportPanel: View {
                 .font(.caption.monospaced())
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            if selectedCompleteDraft { completeTotals(draft, result: result, confirmed: !reverted, reverted: reverted) }
             header(draft)
             if !reverted {
                 Text("A opção de reverter este lote só fica disponível nesta janela. Antes de fechar, confirme se o lote deve permanecer gravado.")
@@ -200,10 +207,10 @@ struct PDFImportPanel: View {
         let credits = amounts.filter { $0 > 0 }.reduce(Decimal.zero, +)
         let debits = amounts.filter { $0 < 0 }.reduce(Decimal.zero, +)
         return VStack(alignment: .leading, spacing: 4) {
-            Text("\(accountName) · \(draft.currency) · \(draft.rows.count) \(draft.rows.count == 1 ? "linha" : "linhas")")
+            Text("\(selectedDraft ? accountName : "Lote PDF recuperado") · \(draft.currency) · \(draft.rows.count) \(draft.rows.count == 1 ? "linha" : "linhas")")
                 .bold()
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Somente linhas selecionadas entram neste lote. As demais linhas do PDF ficam fora.")
+            Text(selectedCompleteDraft ? "Manifesto integral validado localmente. Linhas vinculadas são conciliadas e não enviadas neste lote." : "Somente linhas selecionadas entram neste lote. As demais linhas do PDF ficam fora.")
                 .fixedSize(horizontal: false, vertical: true)
             Text("Versão do histórico: \(draft.pdfVersion ?? "não informada")")
                 .font(.caption.monospaced())
@@ -217,6 +224,23 @@ struct PDFImportPanel: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private func completeTotals(_ draft: BankImportDraft, result: BankImportResult,
+                                confirmed: Bool, reverted: Bool) -> some View {
+        let classifiedNew = completeNewCount ?? draft.rows.count
+        let linked = completeLinkedCount ?? 0
+        let label: String
+        if reverted {
+            label = "Lote revertido"
+        } else if confirmed {
+            label = "Novas confirmadas no recibo: \(count(result, "imported"))"
+        } else {
+            label = "Novas na prévia do servidor: \(count(result, "new"))"
+        }
+        return Text("\(label) · Novas no manifesto: \(classifiedNew) · Vinculadas no PDF: \(linked)")
+            .font(.headline.monospacedDigit())
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// Uma entrada por linha enviada, na ordem do lote. Textos quebram linha em vez de truncar.
@@ -288,6 +312,8 @@ struct PDFImportPanel: View {
 
     /// Verifica a pendência antes de qualquer ação. Pendência comum não é tratada aqui.
     private func start() async {
+        selectedDraft = false
+        selectedCompleteDraft = false
         do {
             if let pending = try await repository.pendingImport() {
                 phase = pending.draft.source == Self.testSource
@@ -300,6 +326,8 @@ struct PDFImportPanel: View {
             return
         }
         if let draft, draft.source == Self.testSource {
+            selectedDraft = true
+            selectedCompleteDraft = completeNewCount != nil && completeLinkedCount != nil
             phase = .reviewing(draft)
         } else {
             phase = .failed("Nenhum envio de teste do PDF está disponível.")

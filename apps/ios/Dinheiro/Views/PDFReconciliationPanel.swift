@@ -17,12 +17,24 @@ struct PDFReconciliationPanel: View {
         let id = UUID()
         let draft: BankImportDraft
         let accountName: String
+        let mode: ImportMode
+        let newCount: Int
+        let linkedCount: Int
+    }
+
+    private enum ImportMode: String, CaseIterable {
+        case partial = "Parcial"
+        case complete = "Integral"
     }
 
     private struct Comparison {
         let id = UUID()
         var sourceIDs: [Int: String] = [:]
         var previewError: String?
+        var importMode: ImportMode = .partial
+        var manifest = ""
+        var completeDraft: BankImportDraft?
+        var completeError: String?
         let version: String
         let accountID: String
         let lines: [PDFReconciliation.Line]
@@ -73,7 +85,7 @@ struct PDFReconciliationPanel: View {
     var body: some View {
         List {
             Section("Consulta") {
-                Text("Use apenas dados fictícios. A comparação consulta o histórico de teste e mantém o PDF no Mac. Só as linhas selecionadas poderão ser enviadas com sua autorização na próxima janela.")
+                Text("Use apenas dados fictícios. A comparação consulta o histórico de teste e mantém o PDF no Mac. No modo parcial, somente as linhas selecionadas entram no lote. No integral, classifique cada linha como nova no manifesto ou vinculada a um candidato.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
@@ -116,7 +128,7 @@ struct PDFReconciliationPanel: View {
         .listStyle(.inset)
         .safeAreaInset(edge: .bottom) {
             HStack {
-                if let visible, !visible.sourceIDs.isEmpty {
+                if let visible, visible.importMode == .partial, !visible.sourceIDs.isEmpty {
                     batchControls(visible)
                 }
                 Spacer()
@@ -138,7 +150,10 @@ struct PDFReconciliationPanel: View {
         }
         .sheet(item: $preview, onDismiss: { discard() }) { selection in
             PDFImportPanel(repository: repository, draft: selection.draft,
-                           accountName: selection.accountName, onImported: onImported)
+                           accountName: selection.accountName,
+                           completeNewCount: selection.mode == .complete ? selection.newCount : nil,
+                           completeLinkedCount: selection.mode == .complete ? selection.linkedCount : nil,
+                           onImported: onImported)
         }
         .onDisappear { discard() }
     }
@@ -173,21 +188,154 @@ struct PDFReconciliationPanel: View {
         let decisions = comparison.decisions
         let counts = Dictionary(grouping: comparison.lines, by: { $0.status }).mapValues { $0.count }
         return Section("Resumo") {
+            Picker("Modo de importação", selection: importModeBinding(comparison.id)) {
+                ForEach(ImportMode.allCases, id: \.self) { mode in Text(mode.rawValue).tag(mode) }
+            }
+            .pickerStyle(.segmented)
+            if comparison.importMode == .partial {
+                partialSummary()
+            } else {
+                completeImportControls(comparison)
+            }
             Text("Linhas revisadas: \(comparison.lines.count)")
                 .fixedSize(horizontal: false, vertical: true)
             Text("Candidato único: \(counts[.candidate, default: 0]) · Ambíguas: \(counts[.ambiguous, default: 0]) · Descrição diferente: \(counts[.differentDescription, default: 0]) · Sem correspondência: \(counts[.noMatch, default: 0])")
                 .monospacedDigit()
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Decisões: vinculadas \(decisions.linkedCount) · marcadas sem vínculo \(decisions.distinctCount) · pendentes \(decisions.pendingCount)")
-                .monospacedDigit()
-                .fixedSize(horizontal: false, vertical: true)
-            Text("Para incluir uma linha sem correspondência, marque sem vínculo e informe o ID estável da operação na origem. Deixe em branco para excluir do lote. Use até 200 IDs únicos, com 1 a 100 letras de A a Z, números ou os sinais _ . : -")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Button("Desfazer todas as decisões") { resetDecisions() }
+            if comparison.importMode == .partial {
+                Text("Decisões: vinculadas \(decisions.linkedCount) · marcadas sem vínculo \(decisions.distinctCount) · pendentes \(decisions.pendingCount)")
+                    .monospacedDigit().fixedSize(horizontal: false, vertical: true)
+            } else {
+                let missingLinks = comparison.lines.filter { line in
+                    guard !line.candidates.isEmpty else { return false }
+                    if case .linked = decisions.choice(for: line.index) { return false }
+                    return true
+                }.count
+                Text("Vinculadas: \(decisions.linkedCount) · Candidatos por vincular: \(missingLinks)")
+                    .monospacedDigit().fixedSize(horizontal: false, vertical: true)
+            }
+            Button("Desfazer todas as decisões e limpar manifesto") { resetDecisions() }
                 .buttonStyle(.bordered)
-                .disabled(loading || decisions.linkedCount + decisions.distinctCount == 0)
+                .disabled(loading || (decisions.linkedCount + decisions.distinctCount == 0 && comparison.manifest.isEmpty && comparison.sourceIDs.isEmpty))
+        }
+    }
+
+    @ViewBuilder private func partialSummary() -> some View {
+        Text("Para incluir uma linha sem correspondência, marque sem vínculo e informe o ID estável da operação na origem. Deixe em branco para excluir do lote. Use até 200 IDs únicos, com 1 a 100 letras de A a Z, números ou os sinais _ . : -")
+            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func importModeBinding(_ id: UUID) -> Binding<ImportMode> {
+        Binding { comparison?.importMode ?? .partial } set: { value in
+            guard !loading, preview == nil, comparison?.id == id else { return }
+            comparison?.importMode = value
+            comparison?.previewError = nil
+            refreshCompleteValidation(comparisonID: id)
+        }
+    }
+
+    private func completeImportControls(_ selection: Comparison) -> some View {
+        let newLines = selection.lines.filter { $0.status == .noMatch && !review.possibleDuplicates.contains($0.index) }
+        let model = manifestTemplate(for: newLines)
+        let bytes = selection.manifest.lengthOfBytes(using: .utf8)
+        return VStack(alignment: .leading, spacing: 8) {
+            let missingLinks = selection.lines.filter {
+                guard !$0.candidates.isEmpty else { return false }
+                if case .linked = selection.decisions.choice(for: $0.index) { return false }
+                return true
+            }.count
+            Text("Importação integral: cada linha deve estar vinculada manualmente a um candidato exclusivo ou constar como nova no manifesto. A lista classifica as novas sem precisar marcá-las como sem vínculo. Limite de 200 novas linhas; IDs estáveis de 1 a 100 caracteres, usando letras, números ou _ . : -.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if missingLinks > 0 {
+                Label("Faltam vínculos para \(missingLinks) linhas com candidatos.", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(Color.warning)
+            }
+            Text("Manifesto de novas linhas")
+                .font(.headline)
+            Text("Uma linha por nova operação: númeroDaLinha;AAAA-MM-DD;valor;ID. Sem cabeçalho. Separe com ponto e vírgula; use duas casas, valor negativo para débito, sem espaços, + ou zeros à esquerda. IDs estáveis: 1 a 100 letras, números ou _ . : -. Máximo 200 novas e 32.768 bytes. Exemplo: 2;2026-04-03;-125.40;origem-002")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            TextEditor(text: manifestBinding(selection.id))
+                .font(.system(.body, design: .monospaced))
+                .frame(minHeight: 110)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
+                .accessibilityLabel("Manifesto de novas linhas")
+            HStack {
+                Button("Preencher modelo de novas linhas") { setManifestModel(model, comparisonID: selection.id) }
+                    .buttonStyle(.bordered)
+                    .disabled(loading || !selection.manifest.isEmpty || model.isEmpty)
+                Text("\(bytes) / 32.768 bytes · IDs ficam em branco")
+                    .font(.caption.monospacedDigit()).foregroundStyle(bytes > 32_768 ? Color.warning : Color.secondary)
+            }
+            if let error = selection.completeError { Text(error).foregroundStyle(Color.warning) }
+            if let error = selection.previewError { Text(error).foregroundStyle(Color.warning) }
+            Button("Prévia integral") { prepareCompletePreview() }
+                .buttonStyle(.borderedProminent)
+                .disabled(loading || bytes > 32_768 || !originConfirmed || selection.completeDraft == nil)
+        }
+    }
+
+    private func manifestBinding(_ id: UUID) -> Binding<String> {
+        Binding { comparison?.manifest ?? "" } set: { value in
+            guard !loading, preview == nil, comparison?.id == id else { return }
+            comparison?.manifest = value
+            comparison?.previewError = nil
+            refreshCompleteValidation(comparisonID: id)
+        }
+    }
+
+    private func setManifestModel(_ model: String, comparisonID: UUID) {
+        guard !loading, preview == nil, comparison?.id == comparisonID,
+              comparison?.manifest.isEmpty == true else { return }
+        comparison?.manifest = model
+        refreshCompleteValidation(comparisonID: comparisonID)
+    }
+
+    private func manifestTemplate(for lines: [PDFReconciliation.Line]) -> String {
+        lines.compactMap { line in
+            let row = review.rows[line.index]
+            guard let date = CivilDay(serverDate: row.date)?.iso,
+                  let amount = PDFImport.amountText(row.amount) else { return nil }
+            return "\(line.index + 1);\(date);\(amount);"
+        }.joined(separator: "\n")
+    }
+
+    /// Valida uma única vez após cada alteração relevante. Um manifesto vazio, longo ou
+    /// obviamente incompleto não aciona a construção do rascunho integral.
+    private func refreshCompleteValidation(comparisonID: UUID) {
+        guard let current = comparison, current.id == comparisonID else { return }
+        comparison?.completeDraft = nil
+        comparison?.completeError = nil
+        guard current.importMode == .complete else { return }
+        let manifest = current.manifest
+        let byteCount = manifest.lengthOfBytes(using: .utf8)
+        guard !manifest.isEmpty else {
+            comparison?.completeError = "Informe as novas linhas no manifesto."
+            return
+        }
+        guard byteCount <= 32_768 else {
+            comparison?.completeError = "O manifesto excede 32.768 bytes."
+            return
+        }
+        let linkedCount = current.decisions.linkedCount
+        let manifestLineCount = manifest.split(whereSeparator: \.isNewline).count
+        guard manifestLineCount <= 200 else {
+            comparison?.completeError = "O manifesto pode conter no máximo 200 novas linhas."
+            return
+        }
+        guard manifestLineCount > 0, linkedCount + manifestLineCount == current.lines.count else {
+            comparison?.completeError = "Manifesto incompleto: classifique as novas linhas e vincule cada linha restante a um candidato."
+            return
+        }
+        guard let ledger, let account = selectedAccount else {
+            comparison?.completeError = "Consulte e escolha uma conta corrente em BRL antes da prévia integral."
+            return
+        }
+        do {
+            comparison?.completeDraft = try PDFCompleteImport.make(review: review, decisions: current.decisions,
+                                                                   ledger: ledger, accountID: account.id,
+                                                                   manifest: manifest)
+        } catch {
+            comparison?.completeError = "Manifesto inválido. Confira linha, data, valor, ID e vínculos exclusivos."
         }
     }
 
@@ -209,24 +357,26 @@ struct PDFReconciliationPanel: View {
             Text("Decisão: \(decisionText(choice, line: line))")
                 .font(.callout)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack {
-                Button("Marcar sem vínculo local") { decide(.distinct, for: line.index) }
-                    .buttonStyle(.bordered)
-                    .disabled(loading || choice == .distinct)
-                Button("Deixar pendente") { decide(.pending, for: line.index) }
-                    .buttonStyle(.bordered)
-                    .disabled(loading || choice == .pending)
+            if comparison.importMode == .partial {
+                HStack {
+                    Button("Marcar sem vínculo local") { decide(.distinct, for: line.index) }
+                        .buttonStyle(.bordered)
+                        .disabled(loading || choice == .distinct)
+                    Button("Deixar pendente") { decide(.pending, for: line.index) }
+                        .buttonStyle(.bordered)
+                        .disabled(loading || choice == .pending)
+                }
+                Text("Marcar sem vínculo não cria lançamento nem afirma que a linha é nova.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Text("Marcar sem vínculo não cria lançamento nem afirma que a linha é nova.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
             if choice == .distinct {
                 if line.status != .noMatch {
                     Text("Há candidatos no histórico. Esta linha fica fora do lote.")
                 } else if review.possibleDuplicates.contains(line.index) {
                     Text("Outra linha do PDF tem a mesma data e valor. Ambas ficam fora do lote.")
-                } else if let asOf = ledger?.asOf, row.date <= asOf {
+                } else if comparison.importMode == .partial, let asOf = ledger?.asOf, row.date <= asOf {
                     TextField("ID de origem da operação", text: sourceID(for: line.index, comparisonID: comparison.id))
                         .textFieldStyle(.roundedBorder)
                         .accessibilityLabel("ID de origem da linha \(line.index + 1)")
@@ -239,7 +389,7 @@ struct PDFReconciliationPanel: View {
                                 .foregroundStyle(Color.warning)
                         }
                     }
-                } else {
+                } else if comparison.importMode == .partial {
                     Text("Data posterior ao histórico de teste. Esta linha fica fora do lote.")
                 }
             }
@@ -287,15 +437,24 @@ struct PDFReconciliationPanel: View {
     }
 
     private func preparePreview() {
-        guard !loading, originConfirmed, let visible, let ledger, let account = selectedAccount,
+        guard !loading, originConfirmed, let visible, visible.importMode == .partial,
+              let ledger, let account = selectedAccount,
               !visible.sourceIDs.isEmpty else { return }
         do {
             let draft = try PDFImport.make(review: review, decisions: visible.decisions, ledger: ledger,
                                            accountID: account.id, sourceIDs: visible.sourceIDs)
-            preview = LocalPreview(draft: draft, accountName: account.name)
+            preview = LocalPreview(draft: draft, accountName: account.name, mode: .partial,
+                                   newCount: draft.rows.count, linkedCount: 0)
         } catch {
             comparison?.previewError = "Confira datas, descrições, valores e IDs das linhas selecionadas."
         }
+    }
+
+    private func prepareCompletePreview() {
+        guard !loading, originConfirmed, let visible, visible.importMode == .complete,
+              let draft = visible.completeDraft, let account = selectedAccount else { return }
+        preview = LocalPreview(draft: draft, accountName: account.name, mode: .complete,
+                               newCount: draft.rows.count, linkedCount: visible.decisions.linkedCount)
     }
 
     private func pager(line: Int, page: Int, start: Int, end: Int, total: Int) -> some View {
@@ -420,6 +579,7 @@ struct PDFReconciliationPanel: View {
             comparison?.sourceIDs[index] = nil
             comparison?.previewError = nil
             message = nil
+            if let id = comparison?.id { refreshCompleteValidation(comparisonID: id) }
         } catch {
             message = "Esta escolha não pode ser aplicada. Confira se o candidato já está em outra linha."
         }
@@ -429,6 +589,9 @@ struct PDFReconciliationPanel: View {
         guard !loading, comparison != nil else { return }
         comparison?.decisions.reset()
         comparison?.sourceIDs.removeAll()
+        comparison?.manifest = ""
+        comparison?.completeDraft = nil
+        comparison?.completeError = nil
         comparison?.previewError = nil
         message = nil
     }

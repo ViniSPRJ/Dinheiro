@@ -49,7 +49,7 @@ enum PDFImport {
     /// Decimal exato assinado em string com ponto e duas casas, até 12 inteiros, não zero.
     /// O limite é conferido antes de multiplicar por 100; os centavos exatos saem de
     /// `NSDecimalRound`, no mesmo padrão dos demais validadores monetários do núcleo.
-    private static func amountText(_ amount: Decimal) -> String? {
+    static func amountText(_ amount: Decimal) -> String? {
         guard amount.isFinite, amount != 0, abs(amount) < 10_000_000_000_000 else { return nil }
         var exact = amount, rounded = Decimal()
         NSDecimalRound(&rounded, &exact, 2, .plain)
