@@ -12,7 +12,7 @@ router.use(authMiddleware);
 router.get('/weekly-test-history', weeklyTestHistory);
 router.get('/wealth-ledger', ledgerReport);
 // Each review requires its own explicit test user, even if another review is enabled.
-function testHistoryAccess(key: 'DINHEIRO_RECEIPT_TEST_USER_ID' | 'DINHEIRO_PDF_TEST_USER_ID'): RequestHandler {
+function testHistoryAccess(key: 'DINHEIRO_RECEIPT_TEST_USER_ID' | 'DINHEIRO_PDF_TEST_USER_ID' | 'DINHEIRO_IRPF_TEST_USER_ID'): RequestHandler {
   return (req, res, next) => {
     if (process.env.NODE_ENV !== 'test' || !req.userId ||
         req.userId !== process.env[key] || !req.user?.email.endsWith('@example.invalid')) {
@@ -24,6 +24,7 @@ function testHistoryAccess(key: 'DINHEIRO_RECEIPT_TEST_USER_ID' | 'DINHEIRO_PDF_
 }
 router.get('/receipt-test-history', testHistoryAccess('DINHEIRO_RECEIPT_TEST_USER_ID'), ledgerReport);
 router.get('/pdf-test-history', testHistoryAccess('DINHEIRO_PDF_TEST_USER_ID'), ledgerReport);
+router.get('/irpf-test-history', testHistoryAccess('DINHEIRO_IRPF_TEST_USER_ID'), ledgerReport);
 router.post('/wealth-ledger/preview', ledgerReport);
 router.get("/ptax", quote);
 router.get(["/ptax/:start", "/ptax/:start/:end"], quoteHistory);

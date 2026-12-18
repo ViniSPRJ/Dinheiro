@@ -28,7 +28,7 @@ struct FinanceViews: View {
                     #endif
             }
             #if os(macOS)
-            .sheet(isPresented: $irpfVisible) { IRPFPreviewPanel() }
+            .sheet(isPresented: $irpfVisible) { IRPFPreviewPanel(loadLedger: { try await repository.irpfTestHistory() }) }
             .sheet(isPresented: $ledgerVisible) { WealthLedgerPanel(repository: repository) }
             .sheet(isPresented: $weeklyDemo) { WeeklyPanel(loadReserves: repository.goalReserves, loadHistory: repository.weeklyHistory) }
             .sheet(isPresented: $reserveDemo) { ReservePreview() }
